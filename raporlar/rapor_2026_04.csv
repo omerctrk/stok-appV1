@@ -1,0 +1,38 @@
+﻿AYDIN ELEKTRIK STOK SISTEMI - AYLIK RAPOR
+Donem;Nisan 2026
+Olusturma Tarihi;25.04.2026 15:03
+
+AYLIK FINANSAL OZET
+Toplam Alim Harcamasi;100,00
+Toplam Satis Cirosu;650,00
+Satilan Malin Maliyeti;275,00
+Stok Duzeltme Etkisi;60,00
+Net Kar;375,00
+
+ONE CIKANLAR
+En Cok Satanlar
+DUY;10;adet;500,00
+LAMBA;5;adet;150,00
+
+En Az Satanlar
+LAMBA;5;adet;150,00
+DUY;10;adet;500,00
+
+En Karli Urunler
+DUY;10;adet;400,00
+LAMBA;5;adet;-25,00
+
+URUN BAZLI KAR OZETI
+Urun;Satis Miktari;Birim;Satis Cirosu;Maliyet;Net Kar
+DUY;10;adet;500,00;100,00;400,00
+LAMBA;5;adet;150,00;175,00;-25,00
+
+ISLEM KAYITLARI
+Tarih;Urun;Islem Tipi;Miktar;Birim;Birim Fiyat;Birim Maliyet;Tutar;Neden
+2026-04-23 15:45:19;ELEMAN;Stok Duzeltme;3;adet;20,00;20,00;-60,00;gereksiz
+2026-04-23 15:46:09;ELEMAN;Arsiv;0;adet;0,00;20,00;0,00;Kullanim disi / pasif urun
+2026-04-23 15:46:31;ELEMAN;Arsiv;0;adet;0,00;20,00;0,00;Arsivden geri alindi
+2026-04-23 15:46:38;ELEMAN;Arsiv;0;adet;0,00;20,00;0,00;Kullanim disi / pasif urun
+2026-04-23 16:40:12;LAMBA;Satis;5;adet;30,00;35,00;150,00;
+2026-04-25 13:59:41;ELEMAN;Alim;5;adet;20,00;20,00;100,00;
+2026-04-25 15:02:39;DUY;Satis;10;adet;50,00;10,00;500,00;

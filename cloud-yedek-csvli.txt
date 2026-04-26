@@ -1,0 +1,1015 @@
+"""
+Elektrik Ambar Stok Sistemi
+────────────────────────────────────────────────────
+FİNANSAL MANTIK (hatasız):
+  • Alım  → transactions.maliyet = gerçek satın alma fiyatı (fiyat)
+            products.maliyet     = ağırlıklı ortalama maliyet (güncellenir)
+  • Satış → transactions.maliyet = satış anındaki ağırlıklı ort. maliyet
+            Bu değer COGS (Satılan Malın Maliyeti) hesabında kullanılır.
+
+RAPOR HESAPLARI:
+  Toplam Alım Harcaması  = Σ (fiyat × adet)  [alım işlemleri]
+  Toplam Satış Cirosu    = Σ (fiyat × adet)  [satış işlemleri]
+  Satılan Malın Maliyeti = Σ (maliyet × adet)[satış işlemleri]
+  Net Kâr                = Satış Cirosu − Satılan Malın Maliyeti
+  Kontrol: Net Kâr       = Σ (fiyat − maliyet) × adet  [satışlar]  ✓
+
+BİRİM DESTEĞİ:
+  • Adet  → standart ürünler için tam sayı
+  • Metre → kablo vb. ürünler için (ondalık giriş desteklenir)
+"""
+
+import csv
+import os
+import sqlite3
+import tkinter as tk
+from tkinter import ttk, messagebox
+from datetime import datetime, date
+from calendar import monthrange
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  YARDIMCI FONKSİYONLAR
+# ─────────────────────────────────────────────────────────────────────────────
+
+def para(deger: float) -> str:
+    """Sayıyı Türk lirası formatında döndürür."""
+    return f"{deger:,.2f} ₺"
+
+
+def guvli_float(metin: str) -> float:
+    """Virgül veya nokta ondalık ayıracıyla yazılmış metni float'a çevirir."""
+    return float(metin.strip().replace(",", "."))
+
+
+def miktar_formatla(miktar: float, birim: str) -> str:
+    """Miktarı birimiyle birlikte formatlar."""
+    if birim == "metre":
+        # Ondalık varsa göster, yoksa tam sayı göster
+        if miktar == int(miktar):
+            return f"{int(miktar)} mt"
+        return f"{miktar:,.2f} mt"
+    else:
+        return f"{int(miktar)} adet"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  ANA SINIF
+# ─────────────────────────────────────────────────────────────────────────────
+
+class StokSistemi:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        self.root.title("⚡ AYDIN elektrik Stok Sistemi")
+        self.root.geometry("1000x700")
+        self.root.configure(bg="#f0f2f5")
+
+        try:
+            self.root.state("zoomed")
+        except tk.TclError:
+            try:
+                self.root.attributes("-zoomed", True)
+            except Exception:
+                pass
+
+        self._stil_ayarla()
+        self.db_baglan()
+        self.arayuz_olustur()
+        self.tabloyu_yenile()
+        self.root.protocol("WM_DELETE_WINDOW", self.kapat)
+
+        # Açılışta geçmiş ay CSV kontrolü yap, sonra saatte bir tekrarla
+        self._csv_kontrol()
+        self._csv_periyodik_kontrol()
+
+    # ═══════════════════════════════════════════════════════════════ STİL ════
+    def _stil_ayarla(self):
+        s = ttk.Style()
+        s.theme_use("clam")
+
+        s.configure("Treeview",
+                    background="#ffffff", foreground="#1a1a2e",
+                    rowheight=26, fieldbackground="#ffffff",
+                    font=("Segoe UI", 10))
+        s.configure("Treeview.Heading",
+                    font=("Segoe UI", 10, "bold"),
+                    background="#1a1a2e", foreground="#ffffff", relief="flat")
+        s.map("Treeview", background=[("selected", "#4361ee")])
+
+        for prefix, bg_renk in [("Rapor", "#16213e"), ("Ozet", "#0f3460")]:
+            s.configure(f"{prefix}.Treeview",
+                        background="#ffffff", foreground="#1a1a2e",
+                        rowheight=24, fieldbackground="#ffffff",
+                        font=("Segoe UI", 9))
+            s.configure(f"{prefix}.Treeview.Heading",
+                        font=("Segoe UI", 9, "bold"),
+                        background=bg_renk, foreground="#ffffff", relief="flat")
+            s.map(f"{prefix}.Treeview", background=[("selected", "#4361ee")])
+
+    # ═══════════════════════════════════════════════════════════ VERİTABANI ══
+    def db_baglan(self):
+        self.conn = sqlite3.connect("stok.db")
+        self.c = self.conn.cursor()
+
+        # products: mevcut stok + ağırlıklı ortalama maliyet
+        self.c.execute("""
+            CREATE TABLE IF NOT EXISTS products (
+                urun    TEXT PRIMARY KEY,
+                adet    REAL    NOT NULL,
+                maliyet REAL    NOT NULL,
+                birim   TEXT    NOT NULL DEFAULT 'adet'
+            )
+        """)
+
+        # transactions: her alım/satış kaydı
+        #   fiyat   → işlem birim fiyatı (alımda alış, satışta satış fiyatı)
+        #   maliyet → alımda: gerçek satın alma fiyatı
+        #             satışta: satış anındaki ağırlıklı ortalama maliyet (COGS için)
+        self.c.execute("""
+            CREATE TABLE IF NOT EXISTS transactions (
+                id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                urun    TEXT    NOT NULL,
+                adet    REAL    NOT NULL,
+                fiyat   REAL    NOT NULL,
+                maliyet REAL    NOT NULL,
+                tip     TEXT    NOT NULL,
+                tarih   TEXT    NOT NULL,
+                birim   TEXT    NOT NULL DEFAULT 'adet'
+            )
+        """)
+        self.conn.commit()
+
+        # ── Mevcut veritabanına birim sütunu ekle (migration) ──────────────
+        for tablo in ("products", "transactions"):
+            try:
+                self.c.execute(f"ALTER TABLE {tablo} ADD COLUMN birim TEXT NOT NULL DEFAULT 'adet'")
+                self.conn.commit()
+            except sqlite3.OperationalError:
+                pass  # Sütun zaten var, sorun değil
+
+        # ── Eski INTEGER adet sütununu REAL'e dönüştür (migration) ─────────
+        # SQLite sütun tipi değiştirmeyi desteklemez; ancak REAL ile depolanan
+        # değerler zaten float gibi davranır, bu yüzden ekstra adım gerekmez.
+
+        # ── CSV export takip tablosu ────────────────────────────────────────
+        # Hangi yıl-ay kombinasyonları için CSV oluşturulduğunu saklar
+        self.c.execute("""
+            CREATE TABLE IF NOT EXISTS csv_export_log (
+                yil_ay  TEXT PRIMARY KEY,
+                tarih   TEXT NOT NULL
+            )
+        """)
+        self.conn.commit()
+
+    # ═══════════════════════════════════════════════════════════ ANA ARAYÜZ ══
+    def arayuz_olustur(self):
+        # ── Başlık ──
+        bfr = tk.Frame(self.root, bg="#1a1a2e", pady=12)
+        bfr.pack(fill="x")
+        tk.Label(bfr, text="⚡  AYDIN ELEKTRİK STOK SİSTEMİ",
+                 font=("Segoe UI", 14, "bold"), bg="#1a1a2e", fg="#e0e0ff").pack()
+
+        # ── Giriş Formu ──
+        form = tk.Frame(self.root, bg="#ffffff", pady=14, padx=20,
+                        highlightbackground="#dde2ee", highlightthickness=1)
+        form.pack(fill="x", padx=15, pady=(12, 6))
+
+        lbl_cfg = dict(bg="#ffffff", font=("Segoe UI", 10, "bold"), fg="#1a1a2e")
+        ent_cfg = dict(font=("Segoe UI", 10), relief="solid", bd=1)
+
+        # ── Ürün Adı ──
+        tk.Label(form, text="Ürün Adı:", **lbl_cfg).grid(
+            row=0, column=0, padx=(0, 4), pady=4, sticky="e")
+        self.entry_urun = tk.Entry(form, width=22, **ent_cfg)
+        self.entry_urun.grid(row=0, column=1, padx=(0, 20), pady=4)
+
+        # ── Miktar (Adet / Metre) ──
+        self.sv_birim = tk.StringVar(value="adet")
+
+        self.lbl_adet = tk.Label(form, text="Adet:", **lbl_cfg)
+        self.lbl_adet.grid(row=0, column=2, padx=(0, 4), sticky="e")
+
+        self.entry_adet = tk.Entry(form, width=10, **ent_cfg)
+        self.entry_adet.grid(row=0, column=3, padx=(0, 6))
+
+        # Birim seçim kutusu
+        birim_cb = ttk.Combobox(
+            form,
+            textvariable=self.sv_birim,
+            values=["adet", "metre"],
+            state="readonly",
+            width=7,
+            font=("Segoe UI", 10)
+        )
+        birim_cb.grid(row=0, column=4, padx=(0, 20))
+        birim_cb.bind("<<ComboboxSelected>>", self._birim_degisti)
+
+        # ── Birim Fiyat ──
+        self.lbl_fiyat = tk.Label(form, text="Birim Fiyat (₺/adet):", **lbl_cfg)
+        self.lbl_fiyat.grid(row=0, column=5, padx=(0, 4), sticky="e")
+        self.entry_fiyat = tk.Entry(form, width=14, **ent_cfg)
+        self.entry_fiyat.grid(row=0, column=6, padx=(0, 10))
+
+        # ── İşlem Butonları ──
+        btn_fr = tk.Frame(self.root, bg="#f0f2f5")
+        btn_fr.pack(fill="x", padx=15, pady=4)
+
+        tk.Button(btn_fr, text="📦  ÜRÜN AL  (Stok Girişi)",
+                  bg="#2dc653", fg="white", activebackground="#23a142",
+                  font=("Segoe UI", 10, "bold"), relief="flat", cursor="hand2",
+                  padx=18, pady=8,
+                  command=lambda: self.islem_yap("alim")
+                  ).pack(side="left", padx=(0, 10), expand=True, fill="x")
+
+        tk.Button(btn_fr, text="🛒  ÜRÜN SAT  (Stok Çıkışı)",
+                  bg="#e63946", fg="white", activebackground="#b52d38",
+                  font=("Segoe UI", 10, "bold"), relief="flat", cursor="hand2",
+                  padx=18, pady=8,
+                  command=lambda: self.islem_yap("satis")
+                  ).pack(side="left", expand=True, fill="x")
+
+        # ── Stok Tablosu Başlığı ──
+        tbl_baslik_fr = tk.Frame(self.root, bg="#f0f2f5")
+        tbl_baslik_fr.pack(fill="x", padx=15, pady=(10, 2))
+
+        tk.Label(tbl_baslik_fr, text="ÜRÜN STOK DURUMU",
+                 font=("Segoe UI", 11, "bold"), fg="#1a1a2e", bg="#f0f2f5"
+                 ).pack(side="left")
+
+        tk.Button(tbl_baslik_fr, text="🗑️  Seçili Ürünü Sil",
+                  bg="#ff6b6b", fg="white", activebackground="#cc0000",
+                  font=("Segoe UI", 9, "bold"), relief="flat", cursor="hand2",
+                  padx=10, pady=3, command=self.urun_sil
+                  ).pack(side="right")
+
+        # ── Stok Tablosu ──
+        tbl_kart = tk.Frame(self.root, bg="#ffffff",
+                            highlightbackground="#dde2ee", highlightthickness=1)
+        tbl_kart.pack(fill="both", expand=True, padx=15, pady=(0, 6))
+
+        vsb = ttk.Scrollbar(tbl_kart, orient="vertical")
+        self.tree = ttk.Treeview(
+            tbl_kart,
+            columns=("urun", "adet", "birim", "maliyet", "toplam"),
+            show="headings", height=12,
+            yscrollcommand=vsb.set)
+        vsb.config(command=self.tree.yview)
+        vsb.pack(side="right", fill="y")
+        self.tree.pack(fill="both", expand=True)
+
+        for col, baslik, genislik, hiza in [
+            ("urun",    "Ürün Adı",          220, "w"),
+            ("adet",    "Miktar",             110, "center"),
+            ("birim",   "Birim",               70, "center"),
+            ("maliyet", "Ort. Maliyet (₺)",  155, "e"),
+            ("toplam",  "Toplam Değer (₺)",  165, "e"),
+        ]:
+            self.tree.heading(col, text=baslik)
+            self.tree.column(col, width=genislik, anchor=hiza)
+
+        self.tree.tag_configure("cift", background="#f8f9ff")
+        self.tree.bind("<<TreeviewSelect>>", self._secim_yap)
+
+        # ── Alt Rapor Butonları ──
+        alt_fr = tk.Frame(self.root, bg="#1a1a2e", pady=10)
+        alt_fr.pack(fill="x", side="bottom")
+
+        for metin, mod in [
+            ("📅  Günlük Kayıtlar & Kâr Analizi", "gun"),
+            ("📊  Aylık Kayıtlar & Kâr Analizi",  "ay"),
+        ]:
+            tk.Button(alt_fr, text=metin,
+                      bg="#4361ee", fg="white", activebackground="#3451d1",
+                      font=("Segoe UI", 10, "bold"), relief="flat", cursor="hand2",
+                      padx=20, pady=7,
+                      command=lambda m=mod: self.rapor_ac(m)
+                      ).pack(side="left", padx=20, expand=True, fill="x")
+
+    # ════════════════════════════════════════════ BİRİM DEĞİŞTİ (callback) ══
+    def _birim_degisti(self, _event=None):
+        """Birim combobox değişince etiketleri günceller."""
+        birim = self.sv_birim.get()
+        if birim == "metre":
+            self.lbl_adet.config(text="Metre:")
+            self.lbl_fiyat.config(text="Birim Fiyat (₺/mt):")
+        else:
+            self.lbl_adet.config(text="Adet:")
+            self.lbl_fiyat.config(text="Birim Fiyat (₺/adet):")
+
+    # ═══════════════════════════════════════════════════════ STOK GÜNCELLE ════
+    def tabloyu_yenile(self):
+        for row in self.tree.get_children():
+            self.tree.delete(row)
+        self.c.execute(
+            "SELECT urun, adet, maliyet, birim FROM products ORDER BY urun ASC")
+        for i, (urun, adet, maliyet, birim) in enumerate(self.c.fetchall()):
+            # Miktar gösterimi: metre ise ondalık, adet ise tam sayı
+            if birim == "metre":
+                miktar_goster = f"{adet:,.2f}" if adet != int(adet) else f"{int(adet)}"
+            else:
+                miktar_goster = str(int(adet))
+
+            self.tree.insert("", "end",
+                             values=(urun,
+                                     miktar_goster,
+                                     birim,
+                                     para(maliyet),
+                                     para(adet * maliyet)),
+                             tags=("cift" if i % 2 else "",))
+
+    # ═════════════════════════════════════════════════════════════ İŞLEM ═════
+    def islem_yap(self, tip: str):
+        urun  = self.entry_urun.get().strip().upper()
+        birim = self.sv_birim.get()  # "adet" veya "metre"
+
+        if not urun:
+            messagebox.showerror("Hata", "Ürün adı boş olamaz!")
+            return
+
+        try:
+            # Metre için ondalık girişe izin ver, adet için tam sayı zorunlu
+            if birim == "metre":
+                adet = guvli_float(self.entry_adet.get())
+            else:
+                adet = int(self.entry_adet.get().strip())
+
+            fiyat = guvli_float(self.entry_fiyat.get())
+
+            if adet <= 0 or fiyat <= 0:
+                raise ValueError("Sıfır veya negatif değer")
+        except Exception:
+            birim_adi = "metre (ondalık girebilirsiniz)" if birim == "metre" else "adet (tam sayı)"
+            messagebox.showerror(
+                "Hata",
+                f"Lütfen geçerli bir miktar ({birim_adi}) ve fiyat (pozitif) giriniz.")
+            return
+
+        tarih = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        self.c.execute("SELECT adet, maliyet, birim FROM products WHERE urun=?", (urun,))
+        mevcut = self.c.fetchone()
+
+        if tip == "alim":
+            if mevcut:
+                e_adet, e_maliyet, e_birim = mevcut
+
+                # Birim uyumsuzluğu kontrolü
+                if e_birim != birim:
+                    messagebox.showerror(
+                        "Birim Uyumsuzluğu",
+                        f"'{urun}' ürünü sistemde '{e_birim}' birimiyle kayıtlı.\n"
+                        f"Aynı ürünü farklı birimle ekleyemezsiniz.\n\n"
+                        f"Mevcut birim: {e_birim}  →  Seçilen birim: {birim}")
+                    return
+
+                # Ağırlıklı ortalama maliyeti güncelle
+                yeni_maliyet = round(
+                    ((e_adet * e_maliyet) + (adet * fiyat)) / (e_adet + adet), 6)
+                self.c.execute(
+                    "UPDATE products SET adet = adet + ?, maliyet = ? WHERE urun = ?",
+                    (adet, yeni_maliyet, urun))
+            else:
+                self.c.execute(
+                    "INSERT INTO products (urun, adet, maliyet, birim) VALUES (?, ?, ?, ?)",
+                    (urun, adet, round(fiyat, 6), birim))
+
+            # Alım kaydında maliyet = gerçek satın alma fiyatı
+            tx_maliyet = fiyat
+
+        else:  # satis
+            if not mevcut:
+                messagebox.showerror("Hata", f"'{urun}' ürünü stokta bulunamadı!")
+                return
+
+            e_adet, e_maliyet, e_birim = mevcut
+
+            if e_adet < adet:
+                birim_label = "mt" if e_birim == "metre" else "adet"
+                messagebox.showerror(
+                    "Stok Yetersiz",
+                    f"'{urun}' için yeterli stok yok.\n"
+                    f"Mevcut: {e_adet:,.2f} {birim_label}  –  İstenen: {adet:,.2f} {birim_label}")
+                return
+
+            self.c.execute(
+                "UPDATE products SET adet = adet - ? WHERE urun = ?",
+                (adet, urun))
+
+            # Satış kaydında maliyet = satış anındaki ağırlıklı ortalama (COGS)
+            tx_maliyet = e_maliyet
+            birim      = e_birim   # Satışta sistemdeki birimi kullan
+
+        self.c.execute(
+            """INSERT INTO transactions (urun, adet, fiyat, maliyet, tip, tarih, birim)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (urun, adet, round(fiyat, 6), round(tx_maliyet, 6), tip, tarih, birim))
+
+        self.conn.commit()
+        self.tabloyu_yenile()
+        self._formu_temizle()
+
+    # ════════════════════════════════════════════════════════════ ÜRÜN SİL ═══
+    def urun_sil(self):
+        item = self.tree.focus()
+        if not item:
+            messagebox.showwarning("Uyarı", "Silmek istediğiniz ürünü listeden seçin.")
+            return
+
+        vals        = self.tree.item(item, "values")
+        urun_adi    = vals[0]
+        birim_val   = vals[2]  # "adet" veya "metre"
+
+        try:
+            # Python format: binlik ayracı virgül, ondalık nokta → sadece virgülü kaldır
+            mevcut_adet = float(str(vals[1]).replace(",", ""))
+        except ValueError:
+            mevcut_adet = 0
+
+        # ── Adet seçim penceresi ──────────────────────────────────────
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Stok Silme")
+        dialog.resizable(False, False)
+        dialog.grab_set()
+
+        dialog.update_idletasks()
+        px = self.root.winfo_x() + self.root.winfo_width()  // 2 - 200
+        py = self.root.winfo_y() + self.root.winfo_height() // 2 - 110
+        dialog.geometry(f"420x230+{px}+{py}")
+        dialog.configure(bg="#f0f2f5")
+
+        birim_label = "mt" if birim_val == "metre" else "adet"
+
+        tk.Label(dialog,
+                 text=f"🗑️  {urun_adi}",
+                 font=("Segoe UI", 11, "bold"), bg="#f0f2f5", fg="#1a1a2e"
+                 ).pack(pady=(18, 4))
+        tk.Label(dialog,
+                 text=f"Mevcut stok: {mevcut_adet:,.2f} {birim_label}  —  "
+                      f"Ne kadar silmek istiyorsunuz?",
+                 font=("Segoe UI", 9), bg="#f0f2f5", fg="#555"
+                 ).pack()
+
+        spin_fr = tk.Frame(dialog, bg="#f0f2f5")
+        spin_fr.pack(pady=12)
+
+        sv_adet = tk.StringVar(value="1")
+
+        if birim_val == "metre":
+            # Metre için serbest giriş alanı
+            sb = tk.Entry(spin_fr, textvariable=sv_adet, width=10,
+                          font=("Segoe UI", 13, "bold"), relief="solid", bd=1)
+        else:
+            sb = tk.Spinbox(spin_fr, from_=1, to=int(mevcut_adet),
+                            textvariable=sv_adet, width=8,
+                            font=("Segoe UI", 13, "bold"),
+                            relief="solid", bd=1,
+                            buttonbackground="#e9ecef")
+        sb.pack(side="left", padx=6)
+
+        tk.Label(spin_fr, text=birim_label, font=("Segoe UI", 10),
+                 bg="#f0f2f5", fg="#555").pack(side="left", padx=(0, 10))
+
+        chk_var = tk.BooleanVar(value=False)
+        chk = tk.Checkbutton(spin_fr,
+                             text="Tüm kaydı sil (işlem geçmişi dahil)",
+                             variable=chk_var, bg="#f0f2f5",
+                             font=("Segoe UI", 9), fg="#c0392b",
+                             activebackground="#f0f2f5",
+                             command=lambda: (
+                                 sv_adet.set(
+                                     f"{mevcut_adet:.2f}" if birim_val == "metre"
+                                     else str(int(mevcut_adet))
+                                 ),
+                                 sb.config(state="disabled" if chk_var.get() else "normal")
+                             ))
+        chk.pack(side="left", padx=6)
+
+        def onayla():
+            try:
+                silinecek = guvli_float(sv_adet.get())
+                if silinecek <= 0 or silinecek > mevcut_adet + 1e-9:
+                    raise ValueError
+            except ValueError:
+                messagebox.showerror(
+                    "Hata",
+                    f"Lütfen 0 ile {mevcut_adet:,.2f} {birim_label} arasında bir değer girin.",
+                    parent=dialog)
+                return
+
+            tam_sil = chk_var.get() or (abs(silinecek - mevcut_adet) < 1e-9)
+
+            if tam_sil:
+                self.c.execute("SELECT COUNT(*) FROM transactions WHERE urun = ?", (urun_adi,))
+                kayit_sayisi = self.c.fetchone()[0]
+                mesaj = (f"'{urun_adi}' ürününün tüm stoğu "
+                         f"({mevcut_adet:,.2f} {birim_label}) silinecek.\n"
+                         f"Bu ürüne ait {kayit_sayisi} işlem kaydı da silinecektir.\n\n"
+                         "GERİ ALINAMAZ. Onaylıyor musunuz?")
+            else:
+                kalan = mevcut_adet - silinecek
+                mesaj = (f"'{urun_adi}' ürününden {silinecek:,.2f} {birim_label} silinecek.\n"
+                         f"Kalan stok: {kalan:,.2f} {birim_label}\n\n"
+                         "Onaylıyor musunuz?")
+
+            if not messagebox.askyesno("Onay", mesaj, icon="warning", parent=dialog):
+                return
+
+            dialog.destroy()
+
+            if tam_sil:
+                self.c.execute("DELETE FROM transactions WHERE urun = ?", (urun_adi,))
+                self.c.execute("DELETE FROM products     WHERE urun = ?", (urun_adi,))
+                self.conn.commit()
+                self.tabloyu_yenile()
+                self._formu_temizle()
+                messagebox.showinfo("Silindi", f"'{urun_adi}' tamamen silindi.")
+            else:
+                yeni_adet = mevcut_adet - silinecek
+                self.c.execute("UPDATE products SET adet = ? WHERE urun = ?",
+                               (yeni_adet, urun_adi))
+                # Silme işlemi kâr/zarar raporuna yansımaz; transaction kaydı oluşturulmaz
+                self.conn.commit()
+                self.tabloyu_yenile()
+                self._formu_temizle()
+                messagebox.showinfo(
+                    "Güncellendi",
+                    f"'{urun_adi}' ürününden {silinecek:,.2f} {birim_label} silindi.\n"
+                    f"Yeni stok: {yeni_adet:,.2f} {birim_label}")
+
+        btn_fr = tk.Frame(dialog, bg="#f0f2f5")
+        btn_fr.pack(pady=4)
+        tk.Button(btn_fr, text="✔  Sil", bg="#e63946", fg="white",
+                  font=("Segoe UI", 10, "bold"), relief="flat", cursor="hand2",
+                  padx=16, pady=5, command=onayla
+                  ).pack(side="left", padx=8)
+        tk.Button(btn_fr, text="✖  İptal", bg="#6c757d", fg="white",
+                  font=("Segoe UI", 10, "bold"), relief="flat", cursor="hand2",
+                  padx=16, pady=5, command=dialog.destroy
+                  ).pack(side="left", padx=8)
+
+    # ═══════════════════════════════════════════════════════ RAPOR PENCERESİ ═
+    def rapor_ac(self, mod: str):
+        now = datetime.now()
+        win = tk.Toplevel(self.root)
+        win.title("İşlem Kayıtları & Kâr Analizi")
+        win.geometry("1320x720")
+        win.configure(bg="#f0f2f5")
+
+        # ── Başlık ──
+        bfr = tk.Frame(win, bg="#1a1a2e", pady=10)
+        bfr.pack(fill="x")
+        baslik = "📅 GÜNLÜK KAYITLAR & KÂR ANALİZİ" if mod == "gun" \
+                 else "📊 AYLIK KAYITLAR & KÂR ANALİZİ"
+        tk.Label(bfr, text=baslik, font=("Segoe UI", 13, "bold"),
+                 bg="#1a1a2e", fg="#e0e0ff").pack()
+
+        # ── Filtre Paneli ──
+        ara_fr = tk.Frame(win, bg="#ffffff", pady=10, padx=15,
+                          highlightbackground="#dde2ee", highlightthickness=1)
+        ara_fr.pack(fill="x", padx=12, pady=(10, 4))
+
+        tk.Label(ara_fr, text="🔍  Filtrele:", font=("Segoe UI", 10, "bold"),
+                 bg="#ffffff", fg="#1a1a2e").grid(row=0, column=0, padx=(0, 12))
+
+        filtre_cfg = dict(font=("Segoe UI", 10), relief="solid", bd=1, bg="#ffffff")
+        spin_cfg   = dict(font=("Segoe UI", 10), relief="solid", bd=1,
+                          buttonbackground="#e9ecef")
+
+        def lbl(metin, kolon):
+            tk.Label(ara_fr, text=metin, font=("Segoe UI", 9),
+                     bg="#ffffff", fg="#555").grid(row=0, column=kolon, padx=(0, 3))
+
+        lbl("Ürün Adı:", 1)
+        sv_urun = tk.StringVar()
+        tk.Entry(ara_fr, textvariable=sv_urun, width=18, **filtre_cfg
+                 ).grid(row=0, column=2, padx=(0, 18))
+
+        lbl("Gün:", 3)
+        sv_gun = tk.StringVar(value="")
+        tk.Spinbox(ara_fr, from_=1, to=31, textvariable=sv_gun,
+                   width=5, format="%02.0f", **spin_cfg
+                   ).grid(row=0, column=4, padx=(0, 8))
+        sv_gun.set("")
+
+        lbl("Ay:", 5)
+        sv_ay = tk.StringVar(value="")
+        tk.Spinbox(ara_fr, from_=1, to=12, textvariable=sv_ay,
+                   width=5, format="%02.0f", **spin_cfg
+                   ).grid(row=0, column=6, padx=(0, 8))
+        sv_ay.set("")
+
+        lbl("Yıl:", 7)
+        sv_yil = tk.StringVar(value=str(now.year))
+        tk.Spinbox(ara_fr, from_=2020, to=2099, textvariable=sv_yil,
+                   width=7, **spin_cfg
+                   ).grid(row=0, column=8, padx=(0, 16))
+
+        def temizle():
+            sv_urun.set("")
+            sv_gun.set("")
+            sv_ay.set("")
+            sv_yil.set(str(now.year))
+
+        tk.Button(ara_fr, text="✖ Temizle", font=("Segoe UI", 9),
+                  relief="flat", bg="#e9ecef", cursor="hand2",
+                  command=temizle).grid(row=0, column=9, padx=4)
+
+        # ── İçerik: Sol (işlem listesi) + Sağ (ürün özeti) ──
+        icerik_fr = tk.Frame(win, bg="#f0f2f5")
+        icerik_fr.pack(fill="both", expand=True, padx=12, pady=4)
+        icerik_fr.columnconfigure(0, weight=3)
+        icerik_fr.columnconfigure(1, weight=2)
+        icerik_fr.rowconfigure(0, weight=1)
+
+        # Sol panel
+        sol_fr = tk.Frame(icerik_fr, bg="#f0f2f5")
+        sol_fr.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+        tk.Label(sol_fr, text="İŞLEM KAYITLARI",
+                 font=("Segoe UI", 10, "bold"), bg="#f0f2f5", fg="#1a1a2e"
+                 ).pack(anchor="w", pady=(0, 4))
+
+        sol_kart = tk.Frame(sol_fr, bg="#ffffff",
+                            highlightbackground="#dde2ee", highlightthickness=1)
+        sol_kart.pack(fill="both", expand=True)
+        r_vsb = ttk.Scrollbar(sol_kart, orient="vertical")
+        r_cols = ("tarih", "urun", "tip", "adet", "fiyat", "maliyet", "kar")
+        r_tree = ttk.Treeview(sol_kart, columns=r_cols, show="headings",
+                              style="Rapor.Treeview", yscrollcommand=r_vsb.set)
+        r_vsb.config(command=r_tree.yview)
+        r_vsb.pack(side="right", fill="y")
+        r_tree.pack(fill="both", expand=True)
+
+        for col, baslik, w, anc in [
+            ("tarih",   "Tarih",           145, "center"),
+            ("urun",    "Ürün",            120, "w"),
+            ("tip",     "İşlem",            82, "center"),
+            ("adet",    "Miktar",           75, "center"),
+            ("fiyat",   "Birim Fiyat",      95, "e"),
+            ("maliyet", "Birim Maliyet",    95, "e"),
+            ("kar",     "Kâr/Zarar (₺)",   95, "e"),
+        ]:
+            r_tree.heading(col, text=baslik)
+            r_tree.column(col, width=w, anchor=anc)
+
+        r_tree.tag_configure("alim",       background="#eafaf1", foreground="#1a7a3f")
+        r_tree.tag_configure("cift_alim",  background="#d5f5e3", foreground="#1a7a3f")
+        r_tree.tag_configure("satis",      background="#fff3f3", foreground="#c0392b")
+        r_tree.tag_configure("cift_satis", background="#fde8e8", foreground="#c0392b")
+
+        # Sağ panel
+        sag_fr = tk.Frame(icerik_fr, bg="#f0f2f5")
+        sag_fr.grid(row=0, column=1, sticky="nsew")
+        tk.Label(sag_fr, text="ÜRÜN BAZLI KÂR ÖZETİ",
+                 font=("Segoe UI", 10, "bold"), bg="#f0f2f5", fg="#1a1a2e"
+                 ).pack(anchor="w", pady=(0, 4))
+
+        sag_kart = tk.Frame(sag_fr, bg="#f8f9ff",
+                            highlightbackground="#dde2ee", highlightthickness=1)
+        sag_kart.pack(fill="both", expand=True)
+        o_vsb = ttk.Scrollbar(sag_kart, orient="vertical")
+        o_cols = ("urun", "sat_adet", "ciro", "cogs", "kar")
+        o_tree = ttk.Treeview(sag_kart, columns=o_cols, show="headings",
+                              style="Ozet.Treeview", yscrollcommand=o_vsb.set)
+        o_vsb.config(command=o_tree.yview)
+        o_vsb.pack(side="right", fill="y")
+        o_tree.pack(fill="both", expand=True)
+
+        for col, baslik, w, anc in [
+            ("urun",     "Ürün",       130, "w"),
+            ("sat_adet", "Sat. Miktar", 80, "center"),
+            ("ciro",     "Ciro (₺)",   100, "e"),
+            ("cogs",     "Maliyet (₺)",100, "e"),
+            ("kar",      "Net Kâr (₺)",100, "e"),
+        ]:
+            o_tree.heading(col, text=baslik)
+            o_tree.column(col, width=w, anchor=anc)
+
+        o_tree.tag_configure("pozitif", foreground="#1a7a3f", font=("Segoe UI", 9, "bold"))
+        o_tree.tag_configure("negatif", foreground="#c0392b", font=("Segoe UI", 9, "bold"))
+
+        # ── Alt Özet Şeridi ──
+        alt_fr = tk.Frame(win, bg="#1a1a2e", pady=8)
+        alt_fr.pack(fill="x", side="bottom")
+
+        lbl_donem = tk.Label(alt_fr, text="",
+                             font=("Segoe UI", 10), bg="#1a1a2e", fg="#a8edea")
+        lbl_donem.pack()
+
+        lbl_ozet = tk.Label(alt_fr, text="",
+                            font=("Segoe UI", 11, "bold"), bg="#1a1a2e", fg="#ffd166")
+        lbl_ozet.pack()
+
+        # ── VERİLERİ DOLDUR ──────────────────────────────────────────────────
+        def verileri_doldur(*_):
+            for row in r_tree.get_children(): r_tree.delete(row)
+            for row in o_tree.get_children(): o_tree.delete(row)
+
+            zaman_kosul = (
+                "date(tarih) = date('now', 'localtime')" if mod == "gun"
+                else "strftime('%Y-%m', tarih) = strftime('%Y-%m', 'now', 'localtime')"
+            )
+            kosullar = [f"({zaman_kosul})"]
+            params   = []
+
+            u = sv_urun.get().strip().upper()
+            if u:
+                kosullar.append("urun LIKE ?")
+                params.append(f"%{u}%")
+
+            g = sv_gun.get().strip()
+            if g.isdigit() and 1 <= int(g) <= 31:
+                kosullar.append("CAST(strftime('%d', tarih) AS INTEGER) = ?")
+                params.append(int(g))
+
+            ay = sv_ay.get().strip()
+            if ay.isdigit() and 1 <= int(ay) <= 12:
+                kosullar.append("CAST(strftime('%m', tarih) AS INTEGER) = ?")
+                params.append(int(ay))
+
+            yil = sv_yil.get().strip()
+            if yil.isdigit() and len(yil) == 4:
+                kosullar.append("strftime('%Y', tarih) = ?")
+                params.append(yil)
+
+            sorgu = (
+                "SELECT tarih, urun, tip, adet, fiyat, maliyet, birim "
+                "FROM transactions "
+                f"WHERE {' AND '.join(kosullar)} "
+                "ORDER BY tarih DESC"
+            )
+            self.c.execute(sorgu, params)
+            satirlar = self.c.fetchall()
+
+            toplam_alim_harcama = 0.0
+            toplam_satis_ciro   = 0.0
+            toplam_satis_cogs   = 0.0
+            urun_ozet = {}
+
+            for i, (t, u2, tp, a, f, m, b) in enumerate(satirlar):
+                cift       = (i % 2 == 1)
+                birim_lbl  = "mt" if b == "metre" else "adet"
+
+                # Miktar gösterimi
+                if b == "metre":
+                    miktar_str = f"{a:,.2f} mt" if a != int(a) else f"{int(a)} mt"
+                else:
+                    miktar_str = f"{int(a)} adet"
+
+                if tp == "alim":
+                    toplam_alim_harcama += f * a
+                    tag     = "cift_alim" if cift else "alim"
+                    kar_str = "—"
+                else:  # satis
+                    islem_kar            = round((f - m) * a, 2)
+                    toplam_satis_ciro   += f * a
+                    toplam_satis_cogs   += m * a
+                    tag     = "cift_satis" if cift else "satis"
+                    kar_str = para(islem_kar)
+
+                    if u2 not in urun_ozet:
+                        urun_ozet[u2] = {"adet": 0.0, "ciro": 0.0, "cogs": 0.0, "birim": b}
+                    urun_ozet[u2]["adet"] += a
+                    urun_ozet[u2]["ciro"] += f * a
+                    urun_ozet[u2]["cogs"] += m * a
+
+                r_tree.insert("", "end", tags=(tag,),
+                              values=(t, u2,
+                                      "📥 ALIM" if tp == "alim" else "📤 SATIŞ",
+                                      miktar_str,
+                                      para(f),
+                                      para(m),
+                                      kar_str))
+
+            # Ürün Özet Tablosu
+            for ur, v in sorted(urun_ozet.items(),
+                                key=lambda x: x[1]["ciro"] - x[1]["cogs"],
+                                reverse=True):
+                net_kar   = round(v["ciro"] - v["cogs"], 2)
+                b2        = v["birim"]
+                lbl2      = "mt" if b2 == "metre" else "adet"
+                adet_str  = (f"{v['adet']:,.2f} {lbl2}" if b2 == "metre"
+                             else f"{int(v['adet'])} {lbl2}")
+                tag       = "pozitif" if net_kar >= 0 else "negatif"
+                o_tree.insert("", "end", tags=(tag,),
+                              values=(ur, adet_str,
+                                      para(v["ciro"]),
+                                      para(v["cogs"]),
+                                      para(net_kar)))
+
+            net_kar_toplam = round(toplam_satis_ciro - toplam_satis_cogs, 2)
+            donem          = "Bugün" if mod == "gun" else "Bu Ay"
+            alim_sayisi    = sum(1 for row in satirlar if row[2] == "alim")
+            satis_sayisi   = sum(1 for row in satirlar if row[2] == "satis")
+
+            lbl_donem.config(text=(
+                f"{donem}  |  "
+                f"📥 {alim_sayisi} Alım  •  📤 {satis_sayisi} Satış  |  "
+                f"Toplam {len(satirlar)} işlem"
+            ))
+            lbl_ozet.config(text=(
+                f"Alım Harcaması: {para(toplam_alim_harcama)}"
+                f"     Satış Cirosu: {para(toplam_satis_ciro)}"
+                f"     Sat. Mal. Maliyeti: {para(toplam_satis_cogs)}"
+                f"     Net Kâr: {para(net_kar_toplam)}"
+            ))
+
+        for sv in (sv_urun, sv_gun, sv_ay, sv_yil):
+            sv.trace_add("write", verileri_doldur)
+
+        verileri_doldur()
+
+    # ════════════════════════════════════════════════════════ YARDIMCI ════════
+    def _secim_yap(self, _event=None):
+        item = self.tree.focus()
+        if item:
+            vals  = self.tree.item(item, "values")
+            birim = vals[2] if len(vals) > 2 else "adet"
+            self.entry_urun.delete(0, tk.END)
+            self.entry_urun.insert(0, vals[0])
+            # Tabloda seçilen ürünün birimini combobox'a yansıt
+            self.sv_birim.set(birim)
+            self._birim_degisti()
+
+    def _formu_temizle(self):
+        for e in (self.entry_urun, self.entry_adet, self.entry_fiyat):
+            e.delete(0, tk.END)
+
+    # ══════════════════════════════════════════════ AYLIK CSV EXPORT ══════════
+
+    def _csv_periyodik_kontrol(self):
+        """Her saat başı otomatik CSV kontrolü yapar."""
+        self._csv_kontrol()
+        # 3.600.000 ms = 1 saat
+        self.root.after(3_600_000, self._csv_periyodik_kontrol)
+
+    def _csv_kontrol(self):
+        """
+        Geçmiş aylara ait henüz oluşturulmamış CSV dosyalarını tespit edip
+        otomatik olarak oluşturur.
+        """
+        bugun = date.today()
+
+        # Veritabanındaki en eski işlem tarihini bul
+        self.c.execute("SELECT MIN(tarih) FROM transactions")
+        row = self.c.fetchone()
+        if not row or not row[0]:
+            return  # Hiç işlem yok
+
+        try:
+            ilk_tarih = datetime.strptime(row[0][:7], "%Y-%m").date().replace(day=1)
+        except ValueError:
+            return
+
+        # İlk aydan geçen ayın sonuna kadar tüm ayları tara
+        gecen_ay_son = bugun.replace(day=1)  # Bu ayın ilk günü = geçen ayın bitiş sınırı
+
+        kontrol_tarihi = ilk_tarih
+        olusturulan = []
+
+        while kontrol_tarihi < gecen_ay_son:
+            yil_ay = kontrol_tarihi.strftime("%Y-%m")
+
+            # Bu ay için CSV daha oluşturulmadıysa oluştur
+            self.c.execute("SELECT 1 FROM csv_export_log WHERE yil_ay = ?", (yil_ay,))
+            if not self.c.fetchone():
+                basari = self._csv_olustur(kontrol_tarihi.year, kontrol_tarihi.month)
+                if basari:
+                    olusturulan.append(yil_ay)
+
+            # Sonraki aya geç
+            if kontrol_tarihi.month == 12:
+                kontrol_tarihi = kontrol_tarihi.replace(year=kontrol_tarihi.year + 1, month=1)
+            else:
+                kontrol_tarihi = kontrol_tarihi.replace(month=kontrol_tarihi.month + 1)
+
+        if olusturulan:
+            messagebox.showinfo(
+                "Otomatik CSV Export",
+                f"Aşağıdaki aylar için CSV raporu oluşturuldu:\n\n"
+                + "\n".join(f"  • {ya}" for ya in olusturulan)
+                + "\n\nKlasor: raporlar/"
+            )
+
+    def _csv_olustur(self, yil: int, ay: int) -> bool:
+        """
+        Belirtilen yıl/ay için CSV dosyası oluşturur.
+        Başarılıysa True döner.
+
+        Dosya yapısı:
+          raporlar/rapor_YYYY_MM.csv
+          ├── [BİLGİ]  → dönem, oluşturma tarihi
+          ├── [ÖZET]   → alım harcaması, satış cirosu, COGS, net kâr
+          ├── [ÜRÜN BAZLI KÂR ÖZETİ]
+          └── [İŞLEM KAYITLARI]
+        """
+        yil_ay   = f"{yil:04d}-{ay:02d}"
+        klasor   = "raporlar"
+        dosya    = os.path.join(klasor, f"rapor_{yil:04d}_{ay:02d}.csv")
+
+        try:
+            os.makedirs(klasor, exist_ok=True)
+
+            # İşlem kayıtlarını çek
+            self.c.execute("""
+                SELECT tarih, urun, tip, adet, fiyat, maliyet, birim
+                FROM transactions
+                WHERE strftime('%Y-%m', tarih) = ?
+                ORDER BY tarih ASC
+            """, (yil_ay,))
+            satirlar = self.c.fetchall()
+
+            # Aylık özet hesapla
+            toplam_alim   = 0.0
+            toplam_ciro   = 0.0
+            toplam_cogs   = 0.0
+            urun_ozet     = {}
+
+            for t, u, tp, a, f, m, b in satirlar:
+                if tp == "alim":
+                    toplam_alim += f * a
+                elif tp == "satis":
+                    toplam_ciro += f * a
+                    toplam_cogs += m * a
+                    if u not in urun_ozet:
+                        urun_ozet[u] = {"adet": 0.0, "ciro": 0.0, "cogs": 0.0, "birim": b}
+                    urun_ozet[u]["adet"] += a
+                    urun_ozet[u]["ciro"] += f * a
+                    urun_ozet[u]["cogs"] += m * a
+
+            net_kar = round(toplam_ciro - toplam_cogs, 2)
+            ay_adi  = datetime(yil, ay, 1).strftime("%B %Y")
+
+            with open(dosya, "w", newline="", encoding="utf-8-sig") as f_csv:
+                yaz = csv.writer(f_csv, delimiter=";")
+
+                # ── Başlık bilgisi ──
+                yaz.writerow(["AYDIN ELEKTRİK STOK SİSTEMİ - AYLIK RAPOR"])
+                yaz.writerow(["Dönem:", ay_adi])
+                yaz.writerow(["Oluşturma Tarihi:", datetime.now().strftime("%d.%m.%Y %H:%M")])
+                yaz.writerow([])
+
+                # ── Finansal özet ──
+                yaz.writerow(["=== AYLIK FİNANSAL ÖZET ==="])
+                yaz.writerow(["Toplam Alım Harcaması", f"{toplam_alim:,.2f} TL"])
+                yaz.writerow(["Toplam Satış Cirosu",   f"{toplam_ciro:,.2f} TL"])
+                yaz.writerow(["Satılan Malın Maliyeti",f"{toplam_cogs:,.2f} TL"])
+                yaz.writerow(["Net Kâr",               f"{net_kar:,.2f} TL"])
+                yaz.writerow([])
+
+                # ── Ürün bazlı kâr özeti ──
+                yaz.writerow(["=== ÜRÜN BAZLI KÂR ÖZETİ ==="])
+                yaz.writerow(["Ürün", "Satış Miktarı", "Birim",
+                              "Satış Cirosu (TL)", "Maliyet (TL)", "Net Kâr (TL)"])
+                for ur, v in sorted(urun_ozet.items(),
+                                    key=lambda x: x[1]["ciro"] - x[1]["cogs"],
+                                    reverse=True):
+                    birim_lbl = "mt" if v["birim"] == "metre" else "adet"
+                    miktar    = (f"{v['adet']:,.2f}" if v["birim"] == "metre"
+                                 else str(int(v["adet"])))
+                    yaz.writerow([
+                        ur, miktar, birim_lbl,
+                        f"{v['ciro']:,.2f}",
+                        f"{v['cogs']:,.2f}",
+                        f"{v['ciro'] - v['cogs']:,.2f}",
+                    ])
+                yaz.writerow([])
+
+                # ── İşlem kayıtları ──
+                yaz.writerow(["=== İŞLEM KAYITLARI ==="])
+                yaz.writerow(["Tarih", "Ürün", "İşlem Tipi", "Miktar", "Birim",
+                              "Birim Fiyat (TL)", "Birim Maliyet (TL)",
+                              "Tutar (TL)", "Kâr/Zarar (TL)"])
+                for t, u, tp, a, f_fiyat, m, b in satirlar:
+                    tip_str   = "ALIM" if tp == "alim" else "SATIŞ"
+                    birim_lbl = "mt" if b == "metre" else "adet"
+                    miktar    = f"{a:,.2f}" if b == "metre" else str(int(a))
+                    tutar     = f"{f_fiyat * a:,.2f}"
+                    kar_str   = f"{(f_fiyat - m) * a:,.2f}" if tp == "satis" else ""
+                    yaz.writerow([
+                        t, u, tip_str, miktar, birim_lbl,
+                        f"{f_fiyat:,.2f}", f"{m:,.2f}", tutar, kar_str
+                    ])
+
+            # Export log'a kaydet
+            self.c.execute(
+                "INSERT OR REPLACE INTO csv_export_log (yil_ay, tarih) VALUES (?, ?)",
+                (yil_ay, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+            )
+            self.conn.commit()
+            return True
+
+        except Exception as e:
+            messagebox.showerror("CSV Hatası",
+                                 f"CSV oluşturulamadı ({yil_ay}):\n{e}")
+            return False
+
+    def kapat(self):
+        self.conn.close()
+        self.root.destroy()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+if __name__ == "__main__":
+    root = tk.Tk()
+    StokSistemi(root)
+    root.mainloop()

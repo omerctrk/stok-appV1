@@ -1,0 +1,12 @@
+.venv/
+build/
+dist/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+logging_test_runtime/
+stok_csv_test_mtmteay0/
+
+logs/
