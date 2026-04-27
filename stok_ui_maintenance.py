@@ -8,19 +8,21 @@ from stok_utils import guvli_float, miktar_formatla, miktar_sayi_formatla, para,
 
 class MaintenanceUiMixin:
     def gelismis_islemler_ac(self):
+        c = self.ui_colors
+        f = self.ui_fonts
         pencere = tk.Toplevel(self.root)
         pencere.title("Detaylar")
         pencere.resizable(False, False)
         pencere.transient(self.root)
         pencere.grab_set()
-        pencere.configure(bg="#f0f2f5")
+        pencere.configure(bg=c["bg"])
 
         tk.Label(
             pencere,
             text="DETAYLAR",
-            font=("Segoe UI", 12, "bold"),
-            bg="#f0f2f5",
-            fg="#1a1a2e",
+            font=f["title"],
+            bg=c["bg"],
+            fg=c["text"],
         ).pack(padx=18, pady=(16, 8))
 
         secili_urun = self._secili_urun_adi()
@@ -32,34 +34,30 @@ class MaintenanceUiMixin:
         tk.Label(
             pencere,
             text=bilgilendirme,
-            font=("Segoe UI", 9),
-            bg="#f0f2f5",
-            fg="#555",
+            font=f["label"],
+            bg=c["bg"],
+            fg=c["muted"],
         ).pack(padx=18, pady=(0, 10))
 
-        btn_fr = tk.Frame(pencere, bg="#f0f2f5")
+        btn_fr = tk.Frame(pencere, bg=c["bg"])
         btn_fr.pack(fill="both", expand=True, padx=18, pady=(0, 18))
 
         tk.Button(
             btn_fr,
             text="Stoktan Dus",
-            bg="#e76f51",
-            fg="white",
-            activebackground="#d95d39",
-            font=("Segoe UI", 10, "bold"),
-            relief="flat",
-            cursor="hand2",
+            font=f["button"],
             padx=12,
             pady=8,
             command=lambda win=pencere: self.stoktan_dus_penceresi_ac(win),
+            **self._buton_stili("warning"),
         ).pack(fill="x", pady=(0, 10))
 
         islem_kart = tk.Frame(
             btn_fr,
-            bg="#ffffff",
+            bg=c["panel"],
             padx=12,
             pady=10,
-            highlightbackground="#dde2ee",
+            highlightbackground=c["border"],
             highlightthickness=1,
         )
         islem_kart.pack(fill="x", pady=(0, 10))
@@ -67,19 +65,19 @@ class MaintenanceUiMixin:
         tk.Label(
             islem_kart,
             text="Urun Islemleri",
-            font=("Segoe UI", 10, "bold"),
-            bg="#ffffff",
-            fg="#1a1a2e",
+            font=f["section"],
+            bg=c["panel"],
+            fg=c["text"],
         ).pack(anchor="w")
         tk.Label(
             islem_kart,
             text="Secili urun icin detay ve iade islemleri.",
-            font=("Segoe UI", 9),
-            bg="#ffffff",
-            fg="#555",
+            font=f["label"],
+            bg=c["panel"],
+            fg=c["muted"],
         ).pack(anchor="w", pady=(4, 8))
 
-        satir = tk.Frame(islem_kart, bg="#ffffff")
+        satir = tk.Frame(islem_kart, bg=c["panel"])
         satir.pack(fill="x")
         for metin, komut in (
             ("Urun Detayi", self.urun_detayi_ac),
@@ -89,23 +87,19 @@ class MaintenanceUiMixin:
             tk.Button(
                 satir,
                 text=metin,
-                bg="#e9ecef",
-                fg="#1a1a2e",
-                activebackground="#dfe5ea",
-                font=("Segoe UI", 9),
-                relief="flat",
-                cursor="hand2",
+                font=f["button_small"],
                 padx=10,
                 pady=6,
                 command=lambda fn=komut, win=pencere: fn(win),
+                **self._buton_stili("neutral"),
             ).pack(side="left", padx=(0, 6))
 
         bakim_kart = tk.Frame(
             btn_fr,
-            bg="#ffffff",
+            bg=c["panel"],
             padx=12,
             pady=10,
-            highlightbackground="#dde2ee",
+            highlightbackground=c["border"],
             highlightthickness=1,
         )
         bakim_kart.pack(fill="x")
@@ -113,29 +107,25 @@ class MaintenanceUiMixin:
         tk.Label(
             bakim_kart,
             text="Bakim",
-            font=("Segoe UI", 10, "bold"),
-            bg="#ffffff",
-            fg="#1a1a2e",
+            font=f["section"],
+            bg=c["panel"],
+            fg=c["text"],
         ).pack(anchor="w")
         tk.Label(
             bakim_kart,
             text="Arsiv, yedek ve diger nadir islemler burada durur.",
-            font=("Segoe UI", 9),
-            bg="#ffffff",
-            fg="#555",
+            font=f["label"],
+            bg=c["panel"],
+            fg=c["muted"],
         ).pack(anchor="w", pady=(4, 8))
         tk.Button(
             bakim_kart,
             text="Bakim ve Arsiv",
-            bg="#e9ecef",
-            fg="#1a1a2e",
-            activebackground="#dfe5ea",
-            font=("Segoe UI", 9, "bold"),
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=10,
             pady=6,
             command=lambda win=pencere: self.bakim_ve_arsiv_ac(win),
+            **self._buton_stili("neutral"),
         ).pack(anchor="w")
 
         self._pencereyi_ortala(pencere)
@@ -153,6 +143,8 @@ class MaintenanceUiMixin:
         return urun, kayit
 
     def urun_detayi_ac(self, _parent=None):
+        c = self.ui_colors
+        f = self.ui_fonts
         urun, kayit = self._secili_aktif_urun_kaydi(
             "Urun Secin",
             "Urun detayi icin once listeden bir urun secin.",
@@ -165,22 +157,32 @@ class MaintenanceUiMixin:
         pencere.resizable(False, False)
         pencere.transient(self.root)
         pencere.grab_set()
-        pencere.configure(bg="#f0f2f5")
+        pencere.configure(bg=c["bg"])
 
         tk.Label(
             pencere,
             text="URUN DETAYI",
-            font=("Segoe UI", 12, "bold"),
-            bg="#f0f2f5",
-            fg="#1a1a2e",
+            font=f["title"],
+            bg=c["bg"],
+            fg=c["text"],
         ).pack(anchor="w", padx=16, pady=(14, 8))
 
-        form = tk.Frame(pencere, bg="#f0f2f5")
+        form = tk.Frame(pencere, bg=c["bg"])
         form.pack(fill="x", padx=16, pady=(0, 14))
 
-        readonly_bg = "#e9ecef"
-        readonly_cfg = dict(font=("Segoe UI", 10), relief="solid", bd=1, state="readonly")
-        entry_cfg = dict(font=("Segoe UI", 10), relief="solid", bd=1)
+        readonly_bg = c["neutral"]
+        readonly_cfg = dict(font=f["label"], relief="solid", bd=1, state="readonly")
+        entry_cfg = dict(
+            font=f["label"],
+            relief="solid",
+            bd=1,
+            bg=c["panel"],
+            fg=c["text"],
+            highlightthickness=1,
+            highlightbackground=c["border"],
+            highlightcolor=c["primary"],
+            insertbackground=c["text"],
+        )
 
         detaylar = (
             ("Urun:", urun),
@@ -189,29 +191,29 @@ class MaintenanceUiMixin:
             ("Ort. maliyet:", para(float(kayit["maliyet"]))),
         )
         for index, (etiket, deger) in enumerate(detaylar):
-            tk.Label(form, text=etiket, bg="#f0f2f5").grid(row=index, column=0, sticky="e", padx=(0, 8), pady=4)
+            tk.Label(form, text=etiket, bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=index, column=0, sticky="e", padx=(0, 8), pady=4)
             entry = tk.Entry(form, width=28, readonlybackground=readonly_bg, **readonly_cfg)
             entry.grid(row=index, column=1, pady=4, sticky="w")
             entry.configure(state="normal")
             entry.insert(0, deger)
             entry.configure(state="readonly")
 
-        tk.Label(form, text="Alt limit:", bg="#f0f2f5").grid(row=4, column=0, sticky="e", padx=(0, 8), pady=4)
+        tk.Label(form, text="Alt limit:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=4, column=0, sticky="e", padx=(0, 8), pady=4)
         entry_min_stock = tk.Entry(form, width=28, **entry_cfg)
         entry_min_stock.grid(row=4, column=1, pady=4, sticky="w")
         entry_min_stock.insert(0, sayi_formatla(float(kayit["min_stock"]), 2))
 
-        tk.Label(form, text="Kategori:", bg="#f0f2f5").grid(row=5, column=0, sticky="e", padx=(0, 8), pady=4)
+        tk.Label(form, text="Kategori:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=5, column=0, sticky="e", padx=(0, 8), pady=4)
         entry_category = tk.Entry(form, width=28, **entry_cfg)
         entry_category.grid(row=5, column=1, pady=4, sticky="w")
         entry_category.insert(0, kayit["category"] or "")
 
-        tk.Label(form, text="Tedarikci:", bg="#f0f2f5").grid(row=6, column=0, sticky="e", padx=(0, 8), pady=4)
+        tk.Label(form, text="Tedarikci:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=6, column=0, sticky="e", padx=(0, 8), pady=4)
         entry_supplier = tk.Entry(form, width=28, **entry_cfg)
         entry_supplier.grid(row=6, column=1, pady=4, sticky="w")
         entry_supplier.insert(0, kayit["supplier"] or "")
 
-        tk.Label(form, text="Barkod:", bg="#f0f2f5").grid(row=7, column=0, sticky="e", padx=(0, 8), pady=4)
+        tk.Label(form, text="Barkod:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=7, column=0, sticky="e", padx=(0, 8), pady=4)
         entry_barcode = tk.Entry(form, width=28, **entry_cfg)
         entry_barcode.grid(row=7, column=1, pady=4, sticky="w")
         entry_barcode.insert(0, kayit["barcode"] or "")
@@ -219,15 +221,11 @@ class MaintenanceUiMixin:
         tk.Button(
             form,
             text="Urun Adini Degistir",
-            bg="#e9ecef",
-            fg="#1a1a2e",
-            activebackground="#dfe5ea",
-            font=("Segoe UI", 9),
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=10,
             pady=5,
             command=lambda: self.urun_adi_degistir_ac(urun, parent=pencere),
+            **self._buton_stili("neutral"),
         ).grid(row=8, column=1, sticky="w", pady=(10, 0))
 
         def kaydet():
@@ -270,34 +268,32 @@ class MaintenanceUiMixin:
             self._secili_urun_bilgisi_guncelle(urun)
             messagebox.showinfo("Tamam", "Urun detaylari guncellendi.")
 
-        alt = tk.Frame(pencere, bg="#f0f2f5")
+        alt = tk.Frame(pencere, bg=c["bg"])
         alt.pack(fill="x", padx=16, pady=(0, 16))
         tk.Button(
             alt,
             text="Kaydet",
-            bg="#457b9d",
-            fg="white",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=14,
             pady=6,
             command=kaydet,
+            **self._buton_stili("primary"),
         ).pack(side="left", padx=(0, 8))
         tk.Button(
             alt,
             text="Kapat",
-            bg="#6c757d",
-            fg="white",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=14,
             pady=6,
             command=pencere.destroy,
+            **self._buton_stili("neutral"),
         ).pack(side="left")
 
         self._pencereyi_ortala(pencere)
 
     def urun_adi_degistir_ac(self, urun=None, parent=None):
+        c = self.ui_colors
+        f = self.ui_fonts
         if urun is None:
             urun, kayit = self._secili_aktif_urun_kaydi(
                 "Urun Secin",
@@ -316,34 +312,46 @@ class MaintenanceUiMixin:
         pencere.resizable(False, False)
         pencere.transient(parent or self.root)
         pencere.grab_set()
-        pencere.configure(bg="#f0f2f5")
+        pencere.configure(bg=c["bg"])
 
         tk.Label(
             pencere,
             text="URUN ADINI DEGISTIR",
-            font=("Segoe UI", 12, "bold"),
-            bg="#f0f2f5",
-            fg="#1a1a2e",
+            font=f["title"],
+            bg=c["bg"],
+            fg=c["text"],
         ).pack(anchor="w", padx=16, pady=(14, 8))
 
-        form = tk.Frame(pencere, bg="#f0f2f5")
+        form = tk.Frame(pencere, bg=c["bg"])
         form.pack(fill="x", padx=16, pady=(0, 14))
 
-        tk.Label(form, text="Mevcut ad:", bg="#f0f2f5").grid(row=0, column=0, sticky="e", padx=(0, 8), pady=4)
+        tk.Label(form, text="Mevcut ad:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=0, column=0, sticky="e", padx=(0, 8), pady=4)
         entry_eski = tk.Entry(
             form,
             width=28,
             state="readonly",
-            readonlybackground="#e9ecef",
-            font=("Segoe UI", 10),
+            readonlybackground=c["neutral"],
+            font=f["label"],
         )
         entry_eski.grid(row=0, column=1, sticky="w", pady=4)
         entry_eski.configure(state="normal")
         entry_eski.insert(0, urun)
         entry_eski.configure(state="readonly")
 
-        tk.Label(form, text="Yeni ad:", bg="#f0f2f5").grid(row=1, column=0, sticky="e", padx=(0, 8), pady=4)
-        entry_yeni = tk.Entry(form, width=28, font=("Segoe UI", 10))
+        tk.Label(form, text="Yeni ad:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=1, column=0, sticky="e", padx=(0, 8), pady=4)
+        entry_yeni = tk.Entry(
+            form,
+            width=28,
+            font=f["label"],
+            relief="solid",
+            bd=1,
+            bg=c["panel"],
+            fg=c["text"],
+            highlightthickness=1,
+            highlightbackground=c["border"],
+            highlightcolor=c["primary"],
+            insertbackground=c["text"],
+        )
         entry_yeni.grid(row=1, column=1, sticky="w", pady=4)
         entry_yeni.insert(0, urun)
         entry_yeni.selection_range(0, tk.END)
@@ -382,34 +390,32 @@ class MaintenanceUiMixin:
             self._secili_urun_bilgisi_guncelle(yeni_ad)
             messagebox.showinfo("Tamam", "Urun adi guncellendi.")
 
-        alt = tk.Frame(pencere, bg="#f0f2f5")
+        alt = tk.Frame(pencere, bg=c["bg"])
         alt.pack(fill="x", padx=16, pady=(0, 16))
         tk.Button(
             alt,
             text="Kaydet",
-            bg="#457b9d",
-            fg="white",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=14,
             pady=6,
             command=kaydet,
+            **self._buton_stili("primary"),
         ).pack(side="left", padx=(0, 8))
         tk.Button(
             alt,
             text="Kapat",
-            bg="#6c757d",
-            fg="white",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=14,
             pady=6,
             command=pencere.destroy,
+            **self._buton_stili("neutral"),
         ).pack(side="left")
 
         self._pencereyi_ortala(pencere)
 
     def _iade_penceresi_ac(self, islem_tipi):
+        c = self.ui_colors
+        f = self.ui_fonts
         urun, kayit = self._secili_aktif_urun_kaydi(
             "Urun Secin",
             "Iade islemi icin once listeden bir urun secin.",
@@ -422,46 +428,46 @@ class MaintenanceUiMixin:
         pencere.resizable(False, False)
         pencere.transient(self.root)
         pencere.grab_set()
-        pencere.configure(bg="#f0f2f5")
+        pencere.configure(bg=c["bg"])
 
         baslik = "SATIS IADESI" if islem_tipi == "satis_iade" else "ALIS IADESI"
         tk.Label(
             pencere,
             text=baslik,
-            font=("Segoe UI", 12, "bold"),
-            bg="#f0f2f5",
-            fg="#1a1a2e",
+            font=f["title"],
+            bg=c["bg"],
+            fg=c["text"],
         ).pack(anchor="w", padx=16, pady=(14, 8))
 
-        form = tk.Frame(pencere, bg="#f0f2f5")
+        form = tk.Frame(pencere, bg=c["bg"])
         form.pack(fill="x", padx=16, pady=(0, 14))
 
-        tk.Label(form, text="Urun:", bg="#f0f2f5").grid(row=0, column=0, sticky="e", padx=(0, 8), pady=4)
-        entry_urun = tk.Entry(form, width=28, state="readonly", readonlybackground="#e9ecef", font=("Segoe UI", 10))
+        tk.Label(form, text="Urun:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=0, column=0, sticky="e", padx=(0, 8), pady=4)
+        entry_urun = tk.Entry(form, width=28, state="readonly", readonlybackground=c["neutral"], font=f["label"])
         entry_urun.grid(row=0, column=1, pady=4, sticky="w")
         entry_urun.configure(state="normal")
         entry_urun.insert(0, urun)
         entry_urun.configure(state="readonly")
 
-        tk.Label(form, text="Miktar:", bg="#f0f2f5").grid(row=1, column=0, sticky="e", padx=(0, 8), pady=4)
-        entry_miktar = tk.Entry(form, width=28, font=("Segoe UI", 10))
+        tk.Label(form, text="Miktar:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=1, column=0, sticky="e", padx=(0, 8), pady=4)
+        entry_miktar = tk.Entry(form, width=28, font=f["label"], relief="solid", bd=1, bg=c["panel"], fg=c["text"], highlightthickness=1, highlightbackground=c["border"], highlightcolor=c["primary"], insertbackground=c["text"])
         entry_miktar.grid(row=1, column=1, pady=4, sticky="w")
         entry_miktar.insert(0, "1" if kayit["birim"] == "adet" else "1,00")
 
-        tk.Label(form, text="Birim:", bg="#f0f2f5").grid(row=2, column=0, sticky="e", padx=(0, 8), pady=4)
-        entry_birim = tk.Entry(form, width=28, state="readonly", readonlybackground="#e9ecef", font=("Segoe UI", 10))
+        tk.Label(form, text="Birim:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=2, column=0, sticky="e", padx=(0, 8), pady=4)
+        entry_birim = tk.Entry(form, width=28, state="readonly", readonlybackground=c["neutral"], font=f["label"])
         entry_birim.grid(row=2, column=1, pady=4, sticky="w")
         entry_birim.configure(state="normal")
         entry_birim.insert(0, kayit["birim"])
         entry_birim.configure(state="readonly")
 
-        tk.Label(form, text="Birim fiyat:", bg="#f0f2f5").grid(row=3, column=0, sticky="e", padx=(0, 8), pady=4)
-        entry_fiyat = tk.Entry(form, width=28, font=("Segoe UI", 10))
+        tk.Label(form, text="Birim fiyat:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=3, column=0, sticky="e", padx=(0, 8), pady=4)
+        entry_fiyat = tk.Entry(form, width=28, font=f["label"], relief="solid", bd=1, bg=c["panel"], fg=c["text"], highlightthickness=1, highlightbackground=c["border"], highlightcolor=c["primary"], insertbackground=c["text"])
         entry_fiyat.grid(row=3, column=1, pady=4, sticky="w")
         entry_fiyat.insert(0, sayi_formatla(float(kayit["maliyet"])))
 
-        tk.Label(form, text="Not:", bg="#f0f2f5").grid(row=4, column=0, sticky="e", padx=(0, 8), pady=4)
-        entry_neden = tk.Entry(form, width=28, font=("Segoe UI", 10))
+        tk.Label(form, text="Not:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=4, column=0, sticky="e", padx=(0, 8), pady=4)
+        entry_neden = tk.Entry(form, width=28, font=f["label"], relief="solid", bd=1, bg=c["panel"], fg=c["text"], highlightthickness=1, highlightbackground=c["border"], highlightcolor=c["primary"], insertbackground=c["text"])
         entry_neden.grid(row=4, column=1, pady=4, sticky="w")
 
         def kaydet():
@@ -498,29 +504,25 @@ class MaintenanceUiMixin:
             self._secili_urun_bilgisi_guncelle(urun)
             messagebox.showinfo("Tamam", "Iade islemi kaydedildi.")
 
-        alt = tk.Frame(pencere, bg="#f0f2f5")
+        alt = tk.Frame(pencere, bg=c["bg"])
         alt.pack(fill="x", padx=16, pady=(0, 16))
         tk.Button(
             alt,
             text="Kaydet",
-            bg="#457b9d",
-            fg="white",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=14,
             pady=6,
             command=kaydet,
+            **self._buton_stili("primary"),
         ).pack(side="left", padx=(0, 8))
         tk.Button(
             alt,
             text="Iptal",
-            bg="#6c757d",
-            fg="white",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=14,
             pady=6,
             command=pencere.destroy,
+            **self._buton_stili("neutral"),
         ).pack(side="left")
 
         self._pencereyi_ortala(pencere)
@@ -532,57 +534,57 @@ class MaintenanceUiMixin:
         self._iade_penceresi_ac("alim_iade")
 
     def bakim_ve_arsiv_ac(self, _parent=None):
+        c = self.ui_colors
+        f = self.ui_fonts
         pencere = tk.Toplevel(self.root)
         pencere.title("Bakim ve Arsiv")
         pencere.resizable(False, False)
         pencere.transient(self.root)
         pencere.grab_set()
-        pencere.configure(bg="#f0f2f5")
+        pencere.configure(bg=c["bg"])
 
         tk.Label(
             pencere,
             text="BAKIM VE ARSIV",
-            font=("Segoe UI", 12, "bold"),
-            bg="#f0f2f5",
-            fg="#1a1a2e",
+            font=f["title"],
+            bg=c["bg"],
+            fg=c["text"],
         ).pack(anchor="w", padx=16, pady=(14, 6))
 
         tk.Label(
             pencere,
             text="Bu alandaki islemler daha seyrek kullanilir. Veri guvenligi icin ek onaylarla calisir.",
-            font=("Segoe UI", 9),
-            bg="#f0f2f5",
-            fg="#555",
+            font=f["label"],
+            bg=c["bg"],
+            fg=c["muted"],
             wraplength=360,
             justify="left",
         ).pack(anchor="w", padx=16, pady=(0, 10))
 
-        btn_fr = tk.Frame(pencere, bg="#f0f2f5")
+        btn_fr = tk.Frame(pencere, bg=c["bg"])
         btn_fr.pack(fill="x", padx=16, pady=(0, 16))
 
-        for metin, komut, renk in (
-            ("Arsive Kaldir", self.arsive_kaldir, "#f4a261"),
-            ("Arsivdeki Urunler", self.arsiv_urunleri_ac, "#457b9d"),
-            ("Manuel Yedek Al", self.yedekler_ac, "#2a9d8f"),
-            ("Sistem Bilgisi", self.sistem_bilgisi_ac, "#6c757d"),
+        for metin, komut, tur in (
+            ("Arsive Kaldir", self.arsive_kaldir, "warning"),
+            ("Arsivdeki Urunler", self.arsiv_urunleri_ac, "primary"),
+            ("Manuel Yedek Al", self.yedekler_ac, "success"),
+            ("Sistem Bilgisi", self.sistem_bilgisi_ac, "neutral"),
         ):
             tk.Button(
                 btn_fr,
                 text=metin,
-                bg=renk,
-                fg="white",
-                activebackground=renk,
-                font=("Segoe UI", 9, "bold"),
-                relief="flat",
-                cursor="hand2",
+                font=f["button_small"],
                 padx=12,
                 pady=7,
                 command=lambda fn=komut, win=pencere: fn(win),
+                **self._buton_stili(tur),
             ).pack(fill="x", pady=4)
 
         self._pencereyi_ortala(pencere)
 
     def stoktan_dus_penceresi_ac(self, _parent=None):
+        c = self.ui_colors
+        f = self.ui_fonts
         urun = self._secili_urun_adi()
         if not urun:
             messagebox.showwarning(
@@ -601,33 +603,33 @@ class MaintenanceUiMixin:
         dialog.resizable(False, False)
         dialog.transient(self.root)
         dialog.grab_set()
-        dialog.configure(bg="#f0f2f5")
+        dialog.configure(bg=c["bg"])
 
         tk.Label(
             dialog,
             text=urun,
-            font=("Segoe UI", 11, "bold"),
-            bg="#f0f2f5",
-            fg="#1a1a2e",
+            font=f["section"],
+            bg=c["bg"],
+            fg=c["text"],
         ).pack(pady=(18, 4))
         tk.Label(
             dialog,
             text=f"Mevcut stok: {miktar_formatla(float(kayit['adet']), kayit['birim'])}",
-            font=("Segoe UI", 9),
-            bg="#f0f2f5",
-            fg="#555",
+            font=f["label"],
+            bg=c["bg"],
+            fg=c["muted"],
         ).pack()
 
-        form = tk.Frame(dialog, bg="#f0f2f5")
+        form = tk.Frame(dialog, bg=c["bg"])
         form.pack(padx=18, pady=12)
 
-        tk.Label(form, text="Dusulecek miktar:", bg="#f0f2f5").grid(row=0, column=0, sticky="e", padx=(0, 6))
-        entry_miktar = tk.Entry(form, width=12, font=("Segoe UI", 10))
+        tk.Label(form, text="Dusulecek miktar:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=0, column=0, sticky="e", padx=(0, 6))
+        entry_miktar = tk.Entry(form, width=12, font=f["label"], relief="solid", bd=1, bg=c["panel"], fg=c["text"], highlightthickness=1, highlightbackground=c["border"], highlightcolor=c["primary"], insertbackground=c["text"])
         entry_miktar.grid(row=0, column=1, padx=(0, 8))
         entry_miktar.insert(0, "1" if kayit["birim"] == "adet" else "1,00")
 
-        tk.Label(form, text="Neden:", bg="#f0f2f5").grid(row=1, column=0, sticky="e", padx=(0, 6), pady=(8, 0))
-        entry_neden = tk.Entry(form, width=28, font=("Segoe UI", 10))
+        tk.Label(form, text="Neden:", bg=c["bg"], fg=c["text"], font=f["label"]).grid(row=1, column=0, sticky="e", padx=(0, 6), pady=(8, 0))
+        entry_neden = tk.Entry(form, width=28, font=f["label"], relief="solid", bd=1, bg=c["panel"], fg=c["text"], highlightthickness=1, highlightbackground=c["border"], highlightcolor=c["primary"], insertbackground=c["text"])
         entry_neden.grid(row=1, column=1, pady=(8, 0))
 
         def onayla():
@@ -681,29 +683,25 @@ class MaintenanceUiMixin:
             self._formu_temizle()
             messagebox.showinfo("Tamam", f"{urun} icin stok dusme islemi kaydedildi.")
 
-        btn_fr = tk.Frame(dialog, bg="#f0f2f5")
+        btn_fr = tk.Frame(dialog, bg=c["bg"])
         btn_fr.pack(pady=(0, 16))
         tk.Button(
             btn_fr,
             text="Kaydet",
-            bg="#e76f51",
-            fg="white",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=16,
             pady=6,
             command=onayla,
+            **self._buton_stili("warning"),
         ).pack(side="left", padx=6)
         tk.Button(
             btn_fr,
             text="Iptal",
-            bg="#6c757d",
-            fg="white",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=16,
             pady=6,
             command=dialog.destroy,
+            **self._buton_stili("neutral"),
         ).pack(side="left", padx=6)
 
     def arsive_kaldir(self, _parent=None):
@@ -757,20 +755,22 @@ class MaintenanceUiMixin:
         messagebox.showinfo("Tamam", f"{urun} arsive kaldirildi.")
 
     def arsiv_urunleri_ac(self, _parent=None):
+        c = self.ui_colors
+        f = self.ui_fonts
         pencere = tk.Toplevel(self.root)
         pencere.title("Arsivdeki Urunler")
         pencere.geometry("760x420")
-        pencere.configure(bg="#f0f2f5")
+        pencere.configure(bg=c["bg"])
 
         tk.Label(
             pencere,
             text="ARSIVDEKI URUNLER",
-            font=("Segoe UI", 12, "bold"),
-            bg="#f0f2f5",
-            fg="#1a1a2e",
+            font=f["title"],
+            bg=c["bg"],
+            fg=c["text"],
         ).pack(anchor="w", padx=16, pady=(14, 6))
 
-        kart = tk.Frame(pencere, bg="#ffffff", highlightbackground="#dde2ee", highlightthickness=1)
+        kart = tk.Frame(pencere, bg=c["panel"], highlightbackground=c["border"], highlightthickness=1)
         kart.pack(fill="both", expand=True, padx=16, pady=(0, 10))
 
         tree = ttk.Treeview(
@@ -878,66 +878,60 @@ class MaintenanceUiMixin:
             self._formu_temizle()
             messagebox.showinfo("Tamam", f"{urun} kalici olarak silindi.", parent=pencere)
 
-        alt = tk.Frame(pencere, bg="#f0f2f5")
+        alt = tk.Frame(pencere, bg=c["bg"])
         alt.pack(fill="x", padx=16, pady=(0, 14))
         tk.Button(
             alt,
             text="Geri Al",
-            bg="#2a9d8f",
-            fg="white",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=14,
             pady=6,
             command=geri_al,
+            **self._buton_stili("success"),
         ).pack(side="left", padx=(0, 8))
 
         tehlikeli_btn = tk.Button(
             alt,
             text="Tehlikeli Islemleri Goster",
-            bg="#e9ecef",
-            fg="#8b0000",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=12,
             pady=6,
+            **self._buton_stili("neutral"),
         )
         tehlikeli_btn.pack(side="left")
 
         tehlikeli_kart = tk.Frame(
             pencere,
-            bg="#fff5f5",
+            bg="#fff8f6",
             padx=12,
             pady=10,
-            highlightbackground="#f1c0c0",
+            highlightbackground="#ecd3cd",
             highlightthickness=1,
         )
         tk.Label(
             tehlikeli_kart,
             text="TEHLIKELI ISLEMLER",
-            font=("Segoe UI", 9, "bold"),
-            bg="#fff5f5",
-            fg="#8b0000",
+            font=f["label_bold"],
+            bg="#fff8f6",
+            fg="#9f4f4f",
         ).pack(anchor="w")
         tk.Label(
             tehlikeli_kart,
             text="Kalici silme urun kaydini ve tum hareket gecmisini geri alinmaz sekilde siler.",
-            font=("Segoe UI", 9),
-            bg="#fff5f5",
-            fg="#6b4f4f",
+            font=f["label"],
+            bg="#fff8f6",
+            fg=c["muted"],
             wraplength=520,
             justify="left",
         ).pack(anchor="w", pady=(4, 8))
         tk.Button(
             tehlikeli_kart,
             text="Kalici Sil",
-            bg="#d62828",
-            fg="white",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=14,
             pady=6,
             command=kalici_sil,
+            **self._buton_stili("danger"),
         ).pack(anchor="w")
 
         gorunuyor = {"durum": False}
@@ -956,28 +950,41 @@ class MaintenanceUiMixin:
         doldur()
 
     def yedekler_ac(self, _parent=None):
+        c = self.ui_colors
+        f = self.ui_fonts
         pencere = tk.Toplevel(self.root)
         pencere.title("Yedekler")
         pencere.geometry("780x420")
-        pencere.configure(bg="#f0f2f5")
+        pencere.configure(bg=c["bg"])
 
         tk.Label(
             pencere,
             text="YEDEKLER",
-            font=("Segoe UI", 12, "bold"),
-            bg="#f0f2f5",
-            fg="#1a1a2e",
+            font=f["title"],
+            bg=c["bg"],
+            fg=c["text"],
         ).pack(anchor="w", padx=16, pady=(14, 6))
 
         tk.Label(
             pencere,
             text="Yedekler otomatik olarak gunluk alinir. Isterseniz buradan hemen ek yedek de alabilirsiniz.",
-            font=("Segoe UI", 9),
-            bg="#f0f2f5",
-            fg="#555",
+            font=f["label"],
+            bg=c["bg"],
+            fg=c["muted"],
         ).pack(anchor="w", padx=16, pady=(0, 8))
 
-        listbox = tk.Listbox(pencere, font=("Consolas", 10))
+        listbox = tk.Listbox(
+            pencere,
+            font=("Consolas", 10),
+            bg=c["panel"],
+            fg=c["text"],
+            relief="solid",
+            bd=1,
+            highlightthickness=1,
+            highlightbackground=c["border"],
+            selectbackground=c["select"],
+            selectforeground=c["text"],
+        )
         listbox.pack(fill="both", expand=True, padx=16, pady=(0, 10))
 
         def doldur():
@@ -1004,31 +1011,31 @@ class MaintenanceUiMixin:
         tk.Button(
             pencere,
             text="Simdi Yedek Al",
-            bg="#2a9d8f",
-            fg="white",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=14,
             pady=6,
             command=simdi_yedek_al,
+            **self._buton_stili("success"),
         ).pack(anchor="e", padx=16, pady=(0, 16))
 
         doldur()
 
     def sistem_bilgisi_ac(self, _parent=None):
+        c = self.ui_colors
+        f = self.ui_fonts
         pencere = tk.Toplevel(self.root)
         pencere.title("Sistem Bilgisi")
         pencere.resizable(False, False)
         pencere.transient(self.root)
         pencere.grab_set()
-        pencere.configure(bg="#f0f2f5")
+        pencere.configure(bg=c["bg"])
 
         tk.Label(
             pencere,
             text="SISTEM BILGISI",
-            font=("Segoe UI", 12, "bold"),
-            bg="#f0f2f5",
-            fg="#1a1a2e",
+            font=f["title"],
+            bg=c["bg"],
+            fg=c["text"],
         ).pack(anchor="w", padx=16, pady=(14, 8))
 
         son_yedek = self.backup_service.get_last_backup_log()
@@ -1044,23 +1051,23 @@ class MaintenanceUiMixin:
             ("Rapor klasoru", str(self.raporlar_dir)),
         )
 
-        govde = tk.Frame(pencere, bg="#ffffff", padx=14, pady=12, highlightbackground="#dde2ee", highlightthickness=1)
+        govde = tk.Frame(pencere, bg=c["panel"], padx=14, pady=12, highlightbackground=c["border"], highlightthickness=1)
         govde.pack(fill="both", expand=True, padx=16, pady=(0, 14))
         for index, (etiket, deger) in enumerate(bilgiler):
             tk.Label(
                 govde,
                 text=f"{etiket}:",
-                font=("Segoe UI", 9, "bold"),
-                bg="#ffffff",
-                fg="#1a1a2e",
+                font=f["label_bold"],
+                bg=c["panel"],
+                fg=c["text"],
                 anchor="e",
             ).grid(row=index, column=0, sticky="ne", padx=(0, 10), pady=4)
             tk.Label(
                 govde,
                 text=deger,
-                font=("Segoe UI", 9),
-                bg="#ffffff",
-                fg="#495057",
+                font=f["label"],
+                bg=c["panel"],
+                fg=c["muted"],
                 justify="left",
                 wraplength=420,
                 anchor="w",
@@ -1069,13 +1076,11 @@ class MaintenanceUiMixin:
         tk.Button(
             pencere,
             text="Kapat",
-            bg="#6c757d",
-            fg="white",
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=14,
             pady=6,
             command=pencere.destroy,
+            **self._buton_stili("neutral"),
         ).pack(anchor="e", padx=16, pady=(0, 16))
 
         self._pencereyi_ortala(pencere)

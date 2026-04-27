@@ -1,30 +1,34 @@
 ﻿AYDIN ELEKTRIK STOK SISTEMI - AYLIK RAPOR
 Donem;Nisan 2026
-Olusturma Tarihi;25.04.2026 15:03
+Olusturma Tarihi;26.04.2026 18:34
 
 AYLIK FINANSAL OZET
-Toplam Alim Harcamasi;100,00
-Toplam Satis Cirosu;650,00
-Satilan Malin Maliyeti;275,00
+Toplam Alim Harcamasi;300,00
+Toplam Satis Cirosu;765,00
+Satilan Malin Maliyeti;321,00
 Stok Duzeltme Etkisi;60,00
-Net Kar;375,00
+Net Kar;444,00
 
 ONE CIKANLAR
 En Cok Satanlar
 DUY;10;adet;500,00
 LAMBA;5;adet;150,00
+KABLO;2,30;mt;115,00
 
 En Az Satanlar
+KABLO;2,30;mt;115,00
 LAMBA;5;adet;150,00
 DUY;10;adet;500,00
 
 En Karli Urunler
 DUY;10;adet;400,00
+KABLO;2,30;mt;69,00
 LAMBA;5;adet;-25,00
 
 URUN BAZLI KAR OZETI
 Urun;Satis Miktari;Birim;Satis Cirosu;Maliyet;Net Kar
 DUY;10;adet;500,00;100,00;400,00
+KABLO;2,30;mt;115,00;46,00;69,00
 LAMBA;5;adet;150,00;175,00;-25,00
 
 ISLEM KAYITLARI
@@ -36,3 +40,5 @@ Tarih;Urun;Islem Tipi;Miktar;Birim;Birim Fiyat;Birim Maliyet;Tutar;Neden
 2026-04-23 16:40:12;LAMBA;Satis;5;adet;30,00;35,00;150,00;
 2026-04-25 13:59:41;ELEMAN;Alim;5;adet;20,00;20,00;100,00;
 2026-04-25 15:02:39;DUY;Satis;10;adet;50,00;10,00;500,00;
+2026-04-25 15:04:05;KABLO;Satis;2,30;mt;50,00;20,00;115,00;
+2026-04-26 17:16:21;FIDEL;Alim;10;adet;20,00;20,00;200,00;

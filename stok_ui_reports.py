@@ -14,42 +14,46 @@ from stok_utils import (
 
 class ReportsUiMixin:
     def rapor_ac(self):
+        c = self.ui_colors
+        f = self.ui_fonts
         simdi = datetime.now()
         win = tk.Toplevel(self.root)
         win.title("Raporlar")
         win.geometry("1320x720")
-        win.configure(bg="#f0f2f5")
+        win.configure(bg=c["bg"])
 
-        baslik_fr = tk.Frame(win, bg="#1a1a2e", pady=10)
+        baslik_fr = tk.Frame(
+            win,
+            bg=c["header"],
+            pady=10,
+            highlightbackground=c["header_border"],
+            highlightthickness=1,
+        )
         baslik_fr.pack(fill="x")
         tk.Label(
             baslik_fr,
-            text="RAPORLAR",
-            font=("Segoe UI", 13, "bold"),
-            bg="#1a1a2e",
-            fg="#e0e0ff",
+            text="Raporlar",
+            font=f["title"],
+            bg=c["header"],
+            fg=c["title_on_dark"],
         ).pack(side="left", padx=16)
 
         tk.Button(
             baslik_fr,
             text="Bu Ay CSV Al",
-            bg="#0f9d58",
-            fg="white",
-            activebackground="#0b7d45",
-            font=("Segoe UI", 9, "bold"),
-            relief="flat",
-            cursor="hand2",
+            font=f["button_small"],
             padx=12,
             pady=5,
             command=lambda: self._secili_ayi_csv_olustur(parent=win),
+            **self._buton_stili("primary"),
         ).pack(side="right", padx=16)
 
         filtre_fr = tk.Frame(
             win,
-            bg="#ffffff",
+            bg=c["panel"],
             pady=10,
             padx=15,
-            highlightbackground="#dde2ee",
+            highlightbackground=c["border"],
             highlightthickness=1,
         )
         filtre_fr.pack(fill="x", padx=12, pady=(10, 4))
@@ -64,9 +68,9 @@ class ReportsUiMixin:
         tk.Label(
             filtre_fr,
             text="Rapor:",
-            font=("Segoe UI", 10, "bold"),
-            bg="#ffffff",
-            fg="#1a1a2e",
+            font=f["label_bold"],
+            bg=c["panel"],
+            fg=c["text"],
         ).grid(row=0, column=0, padx=(0, 12))
 
         secenekler = [("Bugun", "gun"), ("Bu Ay", "ay"), ("Secili Tarih", "tarih")]
@@ -76,26 +80,43 @@ class ReportsUiMixin:
                 text=etiket,
                 value=deger,
                 variable=sv_mod,
-                bg="#ffffff",
-                activebackground="#ffffff",
+                bg=c["panel"],
+                activebackground=c["panel"],
+                fg=c["text"],
+                activeforeground=c["text"],
+                font=f["label"],
+                selectcolor=c["panel"],
                 command=lambda: verileri_doldur(),
             ).grid(row=0, column=index, padx=4)
 
-        tk.Label(filtre_fr, text="Urun:", bg="#ffffff", fg="#555").grid(row=0, column=4, padx=(14, 4))
-        tk.Entry(filtre_fr, textvariable=sv_urun, width=18, font=("Segoe UI", 10)).grid(
+        tk.Label(filtre_fr, text="Urun:", bg=c["panel"], fg=c["muted"], font=f["label"]).grid(row=0, column=4, padx=(14, 4))
+        tk.Entry(
+            filtre_fr,
+            textvariable=sv_urun,
+            width=18,
+            font=f["label"],
+            relief="solid",
+            bd=1,
+            bg=c["panel"],
+            fg=c["text"],
+            highlightthickness=1,
+            highlightbackground=c["border"],
+            highlightcolor=c["primary"],
+            insertbackground=c["text"],
+        ).grid(
             row=0, column=5, padx=(0, 18)
         )
 
-        tk.Label(filtre_fr, text="Gun:", bg="#ffffff", fg="#555").grid(row=0, column=6, padx=(0, 3))
-        tk.Spinbox(filtre_fr, from_=1, to=31, textvariable=sv_gun, width=5, format="%02.0f").grid(
+        tk.Label(filtre_fr, text="Gun:", bg=c["panel"], fg=c["muted"], font=f["label"]).grid(row=0, column=6, padx=(0, 3))
+        tk.Spinbox(filtre_fr, from_=1, to=31, textvariable=sv_gun, width=5, format="%02.0f", font=f["label"]).grid(
             row=0, column=7, padx=(0, 8)
         )
-        tk.Label(filtre_fr, text="Ay:", bg="#ffffff", fg="#555").grid(row=0, column=8, padx=(0, 3))
-        tk.Spinbox(filtre_fr, from_=1, to=12, textvariable=sv_ay, width=5, format="%02.0f").grid(
+        tk.Label(filtre_fr, text="Ay:", bg=c["panel"], fg=c["muted"], font=f["label"]).grid(row=0, column=8, padx=(0, 3))
+        tk.Spinbox(filtre_fr, from_=1, to=12, textvariable=sv_ay, width=5, format="%02.0f", font=f["label"]).grid(
             row=0, column=9, padx=(0, 8)
         )
-        tk.Label(filtre_fr, text="Yil:", bg="#ffffff", fg="#555").grid(row=0, column=10, padx=(0, 3))
-        tk.Spinbox(filtre_fr, from_=2000, to=2099, textvariable=sv_yil, width=7).grid(
+        tk.Label(filtre_fr, text="Yil:", bg=c["panel"], fg=c["muted"], font=f["label"]).grid(row=0, column=10, padx=(0, 3))
+        tk.Spinbox(filtre_fr, from_=2000, to=2099, textvariable=sv_yil, width=7, font=f["label"]).grid(
             row=0, column=11, padx=(0, 8)
         )
 
@@ -115,21 +136,22 @@ class ReportsUiMixin:
         tk.Button(
             filtre_fr,
             text="Bugune Don",
-            font=("Segoe UI", 9),
-            relief="flat",
-            bg="#e9ecef",
+            font=f["button_small"],
             command=bugune_don,
+            padx=10,
+            pady=4,
+            **self._buton_stili("neutral"),
         ).grid(row=0, column=12, padx=4)
 
         sekmeler = ttk.Notebook(win)
         sekmeler.pack(fill="both", expand=True, padx=12, pady=4)
 
-        ozet_sekme = tk.Frame(sekmeler, bg="#f0f2f5")
-        detay_sekme = tk.Frame(sekmeler, bg="#f0f2f5")
+        ozet_sekme = tk.Frame(sekmeler, bg=c["bg"])
+        detay_sekme = tk.Frame(sekmeler, bg=c["bg"])
         sekmeler.add(ozet_sekme, text="Ozet")
         sekmeler.add(detay_sekme, text="Detaylar")
 
-        ozet_grid = tk.Frame(ozet_sekme, bg="#f0f2f5")
+        ozet_grid = tk.Frame(ozet_sekme, bg=c["bg"])
         ozet_grid.pack(fill="x", padx=8, pady=(10, 8))
         for index in range(2):
             ozet_grid.columnconfigure(index, weight=1)
@@ -137,41 +159,41 @@ class ReportsUiMixin:
         def ozet_karti(parent, satir, sutun, baslik, renk):
             kart = tk.Frame(
                 parent,
-                bg="#ffffff",
+                bg=c["panel"],
                 padx=14,
                 pady=12,
-                highlightbackground="#dde2ee",
+                highlightbackground=c["border"],
                 highlightthickness=1,
             )
             kart.grid(row=satir, column=sutun, sticky="nsew", padx=6, pady=6)
             tk.Label(
                 kart,
                 text=baslik,
-                font=("Segoe UI", 9, "bold"),
-                bg="#ffffff",
-                fg="#555",
+                font=f["label_bold"],
+                bg=c["panel"],
+                fg=c["muted"],
             ).pack(anchor="w")
             deger_lbl = tk.Label(
                 kart,
                 text="-",
-                font=("Segoe UI", 14, "bold"),
-                bg="#ffffff",
+                font=f["title"],
+                bg=c["panel"],
                 fg=renk,
             )
             deger_lbl.pack(anchor="w", pady=(6, 0))
             return deger_lbl
 
-        lbl_ozet_satis = ozet_karti(ozet_grid, 0, 0, "Toplam satis", "#2a9d8f")
-        lbl_ozet_alis = ozet_karti(ozet_grid, 0, 1, "Toplam alis", "#457b9d")
-        lbl_ozet_kar = ozet_karti(ozet_grid, 1, 0, "Tahmini kar", "#e76f51")
-        lbl_ozet_cok_satan = ozet_karti(ozet_grid, 1, 1, "En cok satan urun", "#6d597a")
+        lbl_ozet_satis = ozet_karti(ozet_grid, 0, 0, "Toplam satis", c["success"])
+        lbl_ozet_alis = ozet_karti(ozet_grid, 0, 1, "Toplam alis", c["primary"])
+        lbl_ozet_kar = ozet_karti(ozet_grid, 1, 0, "Tahmini kar", c["danger"])
+        lbl_ozet_cok_satan = ozet_karti(ozet_grid, 1, 1, "En cok satan urun", c["text"])
 
         lbl_ozet_donem = tk.Label(
             ozet_sekme,
             text="Donem ozeti hazirlaniyor.",
-            font=("Segoe UI", 10),
-            bg="#f0f2f5",
-            fg="#1a1a2e",
+            font=f["label"],
+            bg=c["bg"],
+            fg=c["text"],
             anchor="w",
         )
         lbl_ozet_donem.pack(fill="x", padx=14, pady=(0, 8))
@@ -179,14 +201,14 @@ class ReportsUiMixin:
         lbl_ozet_not = tk.Label(
             ozet_sekme,
             text="Detayli finansal alanlari gormek icin Detaylar sekmesini acabilirsiniz.",
-            font=("Segoe UI", 9),
-            bg="#f0f2f5",
-            fg="#555",
+            font=f["label"],
+            bg=c["bg"],
+            fg=c["muted"],
             anchor="w",
         )
         lbl_ozet_not.pack(fill="x", padx=14, pady=(0, 10))
 
-        icerik_fr = tk.Frame(detay_sekme, bg="#f0f2f5")
+        icerik_fr = tk.Frame(detay_sekme, bg=c["bg"])
         icerik_fr.pack(fill="both", expand=True, padx=4, pady=(6, 0))
         icerik_fr.columnconfigure(0, weight=3)
         icerik_fr.columnconfigure(1, weight=2)
@@ -224,11 +246,11 @@ class ReportsUiMixin:
             tree.bind("<Configure>", uygula, add="+")
             tree.after_idle(uygula)
 
-        sol_fr = tk.Frame(icerik_fr, bg="#f0f2f5")
+        sol_fr = tk.Frame(icerik_fr, bg=c["bg"])
         sol_fr.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
-        tk.Label(sol_fr, text="ISLEM KAYITLARI", font=("Segoe UI", 10, "bold"), bg="#f0f2f5", fg="#1a1a2e").pack(anchor="w", pady=(0, 4))
+        tk.Label(sol_fr, text="ISLEM KAYITLARI", font=f["section"], bg=c["bg"], fg=c["accent"]).pack(anchor="w", pady=(0, 4))
 
-        sol_kart = tk.Frame(sol_fr, bg="#ffffff", highlightbackground="#dde2ee", highlightthickness=1)
+        sol_kart = tk.Frame(sol_fr, bg=c["panel"], highlightbackground=c["border"], highlightthickness=1)
         sol_kart.pack(fill="both", expand=True)
 
         r_vsb = ttk.Scrollbar(sol_kart, orient="vertical")
@@ -236,7 +258,6 @@ class ReportsUiMixin:
             sol_kart,
             columns=("tarih", "urun", "tip", "adet", "fiyat", "maliyet", "neden"),
             show="headings",
-            style="Rapor.Treeview",
             yscrollcommand=r_vsb.set,
         )
         r_vsb.config(command=r_tree.yview)
@@ -266,11 +287,11 @@ class ReportsUiMixin:
             ),
         )
 
-        sag_fr = tk.Frame(icerik_fr, bg="#f0f2f5")
+        sag_fr = tk.Frame(icerik_fr, bg=c["bg"])
         sag_fr.grid(row=0, column=1, sticky="nsew")
-        tk.Label(sag_fr, text="URUN BAZLI OZET", font=("Segoe UI", 10, "bold"), bg="#f0f2f5", fg="#1a1a2e").pack(anchor="w", pady=(0, 4))
+        tk.Label(sag_fr, text="URUN BAZLI OZET", font=f["section"], bg=c["bg"], fg=c["accent"]).pack(anchor="w", pady=(0, 4))
 
-        sag_kart = tk.Frame(sag_fr, bg="#f8f9ff", highlightbackground="#dde2ee", highlightthickness=1)
+        sag_kart = tk.Frame(sag_fr, bg=c["panel"], highlightbackground=c["border"], highlightthickness=1)
         sag_kart.pack(fill="both", expand=True)
 
         o_vsb = ttk.Scrollbar(sag_kart, orient="vertical")
@@ -278,7 +299,6 @@ class ReportsUiMixin:
             sag_kart,
             columns=("urun", "adet", "ciro", "cogs", "kar"),
             show="headings",
-            style="Ozet.Treeview",
             yscrollcommand=o_vsb.set,
         )
         o_vsb.config(command=o_tree.yview)
@@ -306,19 +326,19 @@ class ReportsUiMixin:
 
         icgoru_kart = tk.Frame(
             sag_fr,
-            bg="#ffffff",
+            bg=c["panel"],
             padx=12,
             pady=10,
-            highlightbackground="#dde2ee",
+            highlightbackground=c["border"],
             highlightthickness=1,
         )
         icgoru_kart.pack(fill="x", pady=(8, 0))
         tk.Label(
             icgoru_kart,
             text="ONE CIKANLAR",
-            font=("Segoe UI", 10, "bold"),
-            bg="#ffffff",
-            fg="#1a1a2e",
+            font=f["section"],
+            bg=c["panel"],
+            fg=c["accent"],
         ).pack(anchor="w")
         lbl_icgoruler = tk.Label(
             icgoru_kart,
@@ -326,17 +346,17 @@ class ReportsUiMixin:
             justify="left",
             anchor="w",
             wraplength=420,
-            font=("Segoe UI", 9),
-            bg="#ffffff",
-            fg="#495057",
+            font=f["label"],
+            bg=c["panel"],
+            fg=c["muted"],
         )
         lbl_icgoruler.pack(fill="x", pady=(6, 0))
 
-        alt_fr = tk.Frame(detay_sekme, bg="#1a1a2e", pady=8)
+        alt_fr = tk.Frame(detay_sekme, bg=c["panel"], pady=8, highlightbackground=c["border"], highlightthickness=1)
         alt_fr.pack(fill="x", side="bottom")
-        lbl_donem = tk.Label(alt_fr, text="", font=("Segoe UI", 10), bg="#1a1a2e", fg="#a8edea")
+        lbl_donem = tk.Label(alt_fr, text="", font=f["label"], bg=c["panel"], fg=c["muted"])
         lbl_donem.pack()
-        lbl_ozet = tk.Label(alt_fr, text="", font=("Segoe UI", 10, "bold"), bg="#1a1a2e", fg="#ffd166")
+        lbl_ozet = tk.Label(alt_fr, text="", font=f["label_bold"], bg=c["panel"], fg=c["text"])
         lbl_ozet.pack()
 
         def ozet_satiri_basligi(satirlar, gosterim_alani: str) -> str:
@@ -368,10 +388,10 @@ class ReportsUiMixin:
                 baslangic, bitis, donem_etiketi = tarih_araligi_olustur()
             except ValueError as exc:
                 hata = str(exc)
-                lbl_ozet_donem.config(text=hata, fg="#b00020")
+                lbl_ozet_donem.config(text=hata, fg=c["danger"])
                 for lbl in (lbl_ozet_satis, lbl_ozet_alis, lbl_ozet_kar, lbl_ozet_cok_satan):
                     lbl.config(text="-")
-                lbl_donem.config(text=hata, fg="#ffb3b3")
+                lbl_donem.config(text=hata, fg=c["danger"])
                 lbl_ozet.config(text="")
                 lbl_icgoruler.config(text="")
                 return
@@ -384,7 +404,7 @@ class ReportsUiMixin:
             )
             ozet = self.report_service.build_summary(satirlar)
 
-            lbl_ozet_donem.config(text=f"{donem_etiketi} icin ozet", fg="#1a1a2e")
+            lbl_ozet_donem.config(text=f"{donem_etiketi} icin ozet", fg=c["text"])
             lbl_ozet_satis.config(text=para(ozet["toplam_ciro"]))
             lbl_ozet_alis.config(text=para(ozet["toplam_alim"]))
             lbl_ozet_kar.config(text=para(ozet["net_kar"]))
@@ -427,7 +447,7 @@ class ReportsUiMixin:
                     f"Stok duzeltme: {sayilar.get('duzeltme', 0)} | "
                     f"Arsiv: {sayilar.get('arsiv', 0)}"
                 ),
-                fg="#a8edea",
+                fg=c["muted"],
             )
             lbl_ozet.config(
                 text=(
