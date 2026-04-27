@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import messagebox, ttk
 
 from stok_utils import guvli_float, miktar_formatla, miktar_sayi_formatla, para, sayi_formatla
 
@@ -759,7 +759,7 @@ class MaintenanceUiMixin:
         f = self.ui_fonts
         pencere = tk.Toplevel(self.root)
         pencere.title("Arsivdeki Urunler")
-        pencere.geometry("760x420")
+        pencere.geometry("760x520")
         pencere.configure(bg=c["bg"])
 
         tk.Label(
@@ -849,20 +849,6 @@ class MaintenanceUiMixin:
             )
             if not ikinci_onay:
                 return
-            yazilan = simpledialog.askstring(
-                "Urun Adini Yaz",
-                f"Kalici silme icin urun adini aynen yazin:\n\n{urun}",
-                parent=pencere,
-            )
-            if yazilan is None:
-                return
-            if yazilan.strip() != urun:
-                messagebox.showerror(
-                    "Onay Eslesmedi",
-                    "Yazilan urun adi secili kayit ile eslesmiyor. Islem iptal edildi.",
-                    parent=pencere,
-                )
-                return
             if not self._kritik_islem_oncesi_yedek():
                 return
             try:
@@ -890,16 +876,6 @@ class MaintenanceUiMixin:
             command=geri_al,
             **self._buton_stili("success"),
         ).pack(side="left", padx=(0, 8))
-
-        tehlikeli_btn = tk.Button(
-            alt,
-            text="Tehlikeli Islemleri Goster",
-            font=f["button_small"],
-            padx=12,
-            pady=6,
-            **self._buton_stili("neutral"),
-        )
-        tehlikeli_btn.pack(side="left")
 
         tehlikeli_kart = tk.Frame(
             pencere,
@@ -934,19 +910,7 @@ class MaintenanceUiMixin:
             command=kalici_sil,
             **self._buton_stili("danger"),
         ).pack(anchor="w")
-
-        gorunuyor = {"durum": False}
-
-        def tehlikeli_alani_degistir():
-            gorunuyor["durum"] = not gorunuyor["durum"]
-            if gorunuyor["durum"]:
-                tehlikeli_kart.pack(fill="x", padx=16, pady=(0, 14))
-                tehlikeli_btn.config(text="Tehlikeli Islemleri Gizle")
-            else:
-                tehlikeli_kart.pack_forget()
-                tehlikeli_btn.config(text="Tehlikeli Islemleri Goster")
-
-        tehlikeli_btn.config(command=tehlikeli_alani_degistir)
+        tehlikeli_kart.pack(fill="x", padx=16, pady=(0, 14))
 
         doldur()
 
