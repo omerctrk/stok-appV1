@@ -777,6 +777,7 @@ class MaintenanceUiMixin:
             kart,
             columns=("urun", "miktar", "birim", "maliyet"),
             show="headings",
+            style="Arsiv.Treeview",
         )
         for kolon, baslik, genislik, anchor in (
             ("urun", "Urun", 280, "w"),

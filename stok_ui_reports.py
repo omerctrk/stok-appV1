@@ -258,6 +258,7 @@ class ReportsUiMixin:
             sol_kart,
             columns=("tarih", "urun", "tip", "adet", "fiyat", "maliyet", "neden"),
             show="headings",
+            style="Rapor.Treeview",
             yscrollcommand=r_vsb.set,
         )
         r_vsb.config(command=r_tree.yview)
@@ -299,6 +300,7 @@ class ReportsUiMixin:
             sag_kart,
             columns=("urun", "adet", "ciro", "cogs", "kar"),
             show="headings",
+            style="Ozet.Treeview",
             yscrollcommand=o_vsb.set,
         )
         o_vsb.config(command=o_tree.yview)
@@ -356,7 +358,13 @@ class ReportsUiMixin:
         alt_fr.pack(fill="x", side="bottom")
         lbl_donem = tk.Label(alt_fr, text="", font=f["label"], bg=c["panel"], fg=c["muted"])
         lbl_donem.pack()
-        lbl_ozet = tk.Label(alt_fr, text="", font=f["label_bold"], bg=c["panel"], fg=c["text"])
+        lbl_ozet = tk.Label(
+            alt_fr,
+            text="",
+            font=("Segoe UI", 10, "bold"),
+            bg=c["panel"],
+            fg="#d97706",
+        )
         lbl_ozet.pack()
 
         def ozet_satiri_basligi(satirlar, gosterim_alani: str) -> str:

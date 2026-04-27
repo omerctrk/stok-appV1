@@ -1,9 +1,9 @@
 ﻿AYDIN ELEKTRIK STOK SISTEMI - AYLIK RAPOR
 Donem;Nisan 2026
-Olusturma Tarihi;26.04.2026 18:34
+Olusturma Tarihi;27.04.2026 12:24
 
 AYLIK FINANSAL OZET
-Toplam Alim Harcamasi;300,00
+Toplam Alim Harcamasi;1.701,00
 Toplam Satis Cirosu;765,00
 Satilan Malin Maliyeti;321,00
 Stok Duzeltme Etkisi;60,00
@@ -42,3 +42,8 @@ Tarih;Urun;Islem Tipi;Miktar;Birim;Birim Fiyat;Birim Maliyet;Tutar;Neden
 2026-04-25 15:02:39;DUY;Satis;10;adet;50,00;10,00;500,00;
 2026-04-25 15:04:05;KABLO;Satis;2,30;mt;50,00;20,00;115,00;
 2026-04-26 17:16:21;FIDEL;Alim;10;adet;20,00;20,00;200,00;
+2026-04-27 11:59:01;FIDEL;Alim;5;adet;30,00;30,00;150,00;
+2026-04-27 12:19:39;KABLO2;Alim;30;mt;1,70;1,70;51,00;
+2026-04-27 12:23:00;DUY2;Alim;60;adet;10,00;10,00;600,00;
+2026-04-27 12:23:12;AMPUL;Alim;10;adet;30,00;30,00;300,00;
+2026-04-27 12:23:27;AMPUL 2;Alim;10;adet;30,00;30,00;300,00;

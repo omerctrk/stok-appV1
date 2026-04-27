@@ -65,12 +65,10 @@ class StokSistemi(StockUiMixin, MaintenanceUiMixin, ReportsUiMixin):
 
     def _stil_ayarla(self):
         stil = ttk.Style()
-        for tema in ("vista", "winnative", "xpnative", "clam"):
-            try:
-                stil.theme_use(tema)
-                break
-            except tk.TclError:
-                continue
+        try:
+            stil.theme_use("clam")
+        except tk.TclError:
+            pass
 
         stil.configure(
             "Treeview",
@@ -83,12 +81,30 @@ class StokSistemi(StockUiMixin, MaintenanceUiMixin, ReportsUiMixin):
         )
         stil.configure(
             "Treeview.Heading",
-            font=self.ui_fonts["label_bold"],
-            background=self.ui_colors["header"],
-            foreground=self.ui_colors["title_on_dark"],
+            font=("Segoe UI", 9, "bold"),
+            background="#10233f",
+            foreground="#ffffff",
             relief="solid",
             borderwidth=1,
         )
+        for stil_adi in ("Rapor.Treeview", "Ozet.Treeview", "Arsiv.Treeview"):
+            stil.configure(
+                stil_adi,
+                background=self.ui_colors["panel"],
+                foreground=self.ui_colors["text"],
+                rowheight=27,
+                fieldbackground=self.ui_colors["panel"],
+                borderwidth=0,
+                font=self.ui_fonts["table"],
+            )
+            stil.configure(
+                f"{stil_adi}.Heading",
+                font=("Segoe UI", 9, "bold"),
+                background="#10233f",
+                foreground="#ffffff",
+                relief="solid",
+                borderwidth=1,
+            )
         stil.map(
             "Treeview",
             background=[("selected", self.ui_colors["select"])],
@@ -97,7 +113,14 @@ class StokSistemi(StockUiMixin, MaintenanceUiMixin, ReportsUiMixin):
         stil.map(
             "Treeview.Heading",
             background=[("active", "#173258")],
+            foreground=[("active", "#ffffff")],
         )
+        for stil_adi in ("Rapor.Treeview.Heading", "Ozet.Treeview.Heading", "Arsiv.Treeview.Heading"):
+            stil.map(
+                stil_adi,
+                background=[("active", "#173258")],
+                foreground=[("active", "#ffffff")],
+            )
         stil.configure("TNotebook", background=self.ui_colors["bg"], borderwidth=0)
         stil.configure(
             "TNotebook.Tab",
@@ -498,10 +521,16 @@ class StokSistemi(StockUiMixin, MaintenanceUiMixin, ReportsUiMixin):
         self.cmb_birim.grid(row=0, column=4, padx=(0, 18))
         self.cmb_birim.bind("<<ComboboxSelected>>", self._birim_degisti)
 
-        self.lbl_fiyat = tk.Label(form_govde, text="Birim fiyat (TL/adet):", **lbl_cfg)
+        self.lbl_fiyat = tk.Label(
+            form_govde,
+            text="Birim fiyat (TL/adet):",
+            width=22,
+            anchor="w",
+            **lbl_cfg,
+        )
         self.lbl_fiyat.grid(row=0, column=5, padx=(0, 4), sticky="w")
         self.entry_fiyat = tk.Entry(form_govde, width=14, **ent_cfg)
-        self.entry_fiyat.grid(row=0, column=6, padx=(0, 10))
+        self.entry_fiyat.grid(row=0, column=6, padx=(0, 10), sticky="w")
         form_govde.grid_columnconfigure(1, weight=1)
 
         self.entry_urun.bind("<FocusOut>", lambda _event: self._secili_urun_bilgisi_guncelle())
@@ -666,17 +695,25 @@ class StokSistemi(StockUiMixin, MaintenanceUiMixin, ReportsUiMixin):
             lbl.grid(row=index, column=1, sticky="w", padx=(10, 0), pady=2)
             self.secili_bilgi_alanlari[anahtar] = lbl
 
-        self.lbl_arsiv_oneri = tk.Label(
+        arsiv_oneri_frame = tk.Frame(
             secili_kart,
+            bg=c["panel"],
+            height=42,
+        )
+        arsiv_oneri_frame.pack(fill="x", pady=(10, 0))
+        arsiv_oneri_frame.pack_propagate(False)
+
+        self.lbl_arsiv_oneri = tk.Label(
+            arsiv_oneri_frame,
             text="",
             font=f["label"],
             bg=c["panel"],
             fg=c["accent_text"],
-            anchor="w",
+            anchor="nw",
             wraplength=280,
             justify="left",
         )
-        self.lbl_arsiv_oneri.pack(fill="x", pady=(10, 0))
+        self.lbl_arsiv_oneri.pack(fill="both", expand=True)
 
         tablo_dis = tk.Frame(govde, bg=c["bg"])
         tablo_dis.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(2, 0))
