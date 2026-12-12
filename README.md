@@ -1,93 +1,74 @@
-# Aydin Elektrik Stok Sistemi
+<div align="center">
 
-Kucuk isletmeler icin gelistirilmis, Python + Tkinter + SQLite tabanli yerel bir stok takip ve temel karlilik uygulamasi.
+# Aydın Elektrik Stok Sistemi
 
-Bu proje bir ERP degildir. Amaci:
-- urun alis ve satis kayitlarini tutmak
-- stok miktarini takip etmek
-- ortalama maliyet hesabini korumak
-- temel raporlar ve CSV ciktilari uretmek
-- veriyi yerel ve guvenli sekilde saklamak
+**Küçük işletmeler için hafif, yerel stok takibi ve temel kârlılık analizi**
 
-## Temel Ozellikler
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
+![Tkinter](https://img.shields.io/badge/UI-Tkinter-0F766E?style=flat-square)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![Masaüstü](https://img.shields.io/badge/Platform-Masa%C3%BCst%C3%BC-334155?style=flat-square)
 
-- Urun alis kaydi
-- Urun satis kaydi
-- Satis iadesi
-- Alis iadesi
-- Manuel stok duzeltme
-- Urun arsivleme ve arsivden geri alma
-- Kalici silme icin korumali akis
-- Gunluk / aylik / secili tarih bazli raporlar
-- Aylik CSV disa aktarma
-- Otomatik ve manuel veritabani yedegi
-- Kritik stok ve stok bitti gorunumu
-- Urun metadata alanlari:
-  - alt limit
-  - kategori
-  - tedarikci
-  - barkod
+[Özellikler](#özellikler) · [Çalıştırma](#çalıştırma) · [İş kuralları](#iş-kuralları) · [Teknik yapı](#teknik-yapı)
 
-## Teknik Yapi
+</div>
 
-Proje hafif kalacak sekilde tasarlanmistir:
-- Arayuz: `tkinter`, `ttk`
-- Veritabani: `sqlite3`
-- Rapor/CSV: Python standart kutuphaneleri
-- Loglama: `logging`
+---
 
-Harici agir kutuphane kullanilmaz.
+Tek bilgisayarda çalışan küçük işletmelerin ürün hareketlerini, stok miktarlarını ve maliyetlerini takip etmek için geliştirildi. Veriler yerel SQLite veritabanında tutulur; raporlar CSV olarak dışa aktarılabilir.
 
-## Dosya Yapisi
+## Özellikler
 
-- `app.py`
-  Ana uygulama giris noktasi ve ana pencere orkestrasyonu
-- `stok_data.py`
-  SQLite baglantisi, schema hazirligi, transaction yardimcilari
-- `stok_repositories.py`
-  SQL veri erisim katmani
-- `stok_services.py`
-  Is mantigi, raporlama, CSV, yedekleme, stok islemleri
-- `stok_validators.py`
-  Girdi dogrulama kurallari
-- `stok_utils.py`
-  Formatlama ve yardimci fonksiyonlar
-- `stok_logging.py`
-  Log konfigrasyonu
-- `stok_ui_stock.py`
-  Ana stok ekrani akislari
-- `stok_ui_maintenance.py`
-  Bakim, arsiv, iade, urun detayi pencereleri
-- `stok_ui_reports.py`
-  Rapor penceresi
-- `tests/`
-  Otomatik testler
+| Alan | İşlevler |
+| :--- | :--- |
+| **Stok hareketleri** | Alış, satış, alış iadesi, satış iadesi ve manuel stok düzeltme |
+| **Ürün yönetimi** | Kategori, tedarikçi, barkod ve alt limit bilgileri; arşivleme ve geri alma |
+| **Stok durumu** | Kritik stok ve stok bitti göstergeleri |
+| **Raporlama** | Günlük, aylık ve seçili tarih aralığı raporları; aylık CSV çıktısı |
+| **Bakım** | Otomatik ve manuel veritabanı yedeği, loglama, korumalı kalıcı silme akışı |
 
-## Is Kurallari
+## Çalıştırma
 
-- Alista agirlikli ortalama maliyet kullanilir
-- Satista mevcut ortalama maliyet transaction kaydina yazilir
-- Iadeler raporlara ters etkiyle yansir
-- Kritik islemler transaction guvenligi ile calisir
-- Veri kaybini azaltmak icin yedekleme ve loglama vardir
-
-## Calistirma
-
-Python kurulu bir ortamda:
+Python ve Tkinter bulunan bir ortamda:
 
 ```powershell
+git clone https://github.com/omerctrk/stok-appV1.git
+cd stok-appV1
 python app.py
 ```
 
-## Test
+Uygulamanın temel bileşenleri Python standart kütüphanesini kullanır. Tkinter'ın kullanılabilirliğini kontrol etmek için `python -m tkinter` komutunu çalıştırabilirsiniz.
 
-Tum testleri calistirmak icin:
+## İş kuralları
+
+- **Alışta:** ürünün ağırlıklı ortalama maliyeti hesaplanır.
+- **Satışta:** o andaki ortalama maliyet işlem kaydına yazılır.
+- **İadelerde:** ilgili hareket raporlara ters etkiyle yansıtılır.
+- **Kritik işlemlerde:** veritabanı transaction mekanizması kullanılır.
+- **Veri bakımında:** yedekleme ve loglama ile işlemlerin takibi desteklenir.
+
+## Teknik yapı
+
+| Katman | Dosyalar | Sorumluluk |
+| :--- | :--- | :--- |
+| Uygulama | `app.py` | Giriş noktası ve ana pencere |
+| Veri | `stok_data.py`, `stok_repositories.py` | SQLite bağlantısı, şema, transaction yardımcıları ve SQL işlemleri |
+| İş mantığı | `stok_services.py` | Stok hareketleri, raporlar, CSV ve yedekleme |
+| Doğrulama | `stok_validators.py` | Girdi kontrolü |
+| Yardımcılar | `stok_utils.py`, `stok_logging.py` | Biçimlendirme ve loglama |
+| Arayüz | `stok_ui_stock.py`, `stok_ui_maintenance.py`, `stok_ui_reports.py` | Stok, bakım, arşiv, iade ve rapor ekranları |
+| Testler | `tests/` | Otomatik testler |
+
+**Arayüz:** Tkinter / ttk · **Veritabanı:** sqlite3 · **Raporlar:** CSV · **Loglar:** logging
+
+## Testler
 
 ```powershell
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-Sadece derleme kontrolu icin:
+<details>
+<summary>Yalnızca Python derleme kontrolü</summary>
 
 ```powershell
 @'
@@ -109,13 +90,10 @@ print("compile-ok")
 '@ | python -
 ```
 
-## Hedef Kullanim
+</details>
 
-- Tek bilgisayar
-- Yerel kullanim
-- Kucuk isletme
-- Dusuk / eski Windows sistemlerde de calisabilecek hafif masaustu uygulamasi
+## Kullanım kapsamı
 
-## Repo Notu
+Tek bilgisayar ve yerel kullanım için tasarlanmıştır. Düşük kaynak tüketen bir masaüstü uygulaması olmayı hedefler; kapsamı stok takibi ve temel kârlılık raporlamasıdır. Tam kapsamlı bir ERP değildir.
 
-Bu repo artik projenin ana gelisim kaynagi olarak kullanilmaktadir.
+Bu depo projenin ana geliştirme kaynağıdır.
